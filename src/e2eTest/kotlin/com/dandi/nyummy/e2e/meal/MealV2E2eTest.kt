@@ -196,7 +196,13 @@ class MealV2E2eTest {
             val sentFoods = listOf(convertFoodBody(firstFood) + mapOf("portion" to firstPortion)) +
                 recognizedFoods.drop(1).map { convertFoodBody(it) - "portion" } +
                 mapOf("mealFoodId" to null, "name" to ADDED_FOOD_NAME)
-            assertEquals("WAITING", updateMealFoods(mealId, sentFoods))
+            // E2E 요청은 앱 버전이 e2e라 도감 기능이 없는 옛 앱으로 본다. 첫 접수여도 컷신을 뽑지 않고 도감에 넣지 않는다.
+            val collectedCountBefore = getCollectedCutsceneCount()
+            val submitted = submitMealFoods(mealId, sentFoods)
+            assertEquals("WAITING", submitted.getString("status"))
+            assertTrue(submitted.getMap<String, Any?>("").containsKey("cutscene"), "음식 목록 보내기 응답에 cutscene 칸이 없습니다")
+            assertNull(submitted.get<Any?>("cutscene"), "옛 앱의 접수에 컷신이 있습니다")
+            assertEquals(collectedCountBefore, getCollectedCutsceneCount(), "옛 앱의 접수가 도감에 들어갔습니다")
 
             // 10. 영양 계산이 끝난다.
             assertEquals(
@@ -671,6 +677,29 @@ class MealV2E2eTest {
     }
 
     // 음식 목록을 보내고 응답의 상태를 돌려준다. 새로 구할 값이 있으면 WAITING, 없으면 요청 안에서 끝나 COMPLETED다.
+    // 음식 목록을 보내고 응답 전체를 준다.
+    private fun submitMealFoods(mealId: Long, foods: List<Map<String, Any?>>): JsonPath = Given {
+        spec(RequestSpecs.createAuthorizedSpec())
+        body(mapOf("foods" to foods))
+    } When {
+        put("/api/v2/meals/$mealId/foods")
+    } Then {
+        statusCode(200)
+        body("id", equalTo(mealId.toInt()))
+    } Extract {
+        jsonPath()
+    }
+
+    private fun getCollectedCutsceneCount(): Int = Given {
+        spec(RequestSpecs.createAuthorizedSpec())
+    } When {
+        get("/api/v1/cutscene-collection")
+    } Then {
+        statusCode(200)
+    } Extract {
+        path("collectedCount")
+    }
+
     private fun updateMealFoods(mealId: Long, foods: List<Map<String, Any?>>): String = Given {
         spec(RequestSpecs.createAuthorizedSpec())
         body(mapOf("foods" to foods))

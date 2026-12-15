@@ -1,5 +1,8 @@
 package com.dandi.nyummy.meal.service
 
+import com.dandi.nyummy.cutscene.dto.MealCutsceneResponse
+import com.dandi.nyummy.cutscene.enum.Cutscene
+import com.dandi.nyummy.cutscene.enum.CutsceneBundle
 import com.dandi.nyummy.cutscene.service.CutsceneService
 import com.dandi.nyummy.exception.BusinessException
 import com.dandi.nyummy.exception.errorcode.AuthErrorCode
@@ -483,6 +486,16 @@ class MealServiceTest {
                 itemIds = listOf(2L, 3L),
             )
         }
+    }
+
+    @Test
+    fun `튜토리얼 식사도 식사 id 없이 컷신을 뽑아 돌려준다`() {
+        givenProfile()
+        every { cutsceneService.createMealCutscene(userId, null, CUTSCENE_APP_HEADER) } returns FOOD_CRITIC_RESPONSE
+
+        val cutscene = mealService.createTutorialMeal(userId, Language.KO, CUTSCENE_APP_HEADER)
+
+        assertEquals(FOOD_CRITIC_RESPONSE, cutscene)
     }
 
     @Test
@@ -1091,6 +1104,35 @@ class MealServiceTest {
         updateNutrition(Nutrition(calory = 825, carbs = 88, protein = 44, fat = 31))
         updateIconId(12L)
         updateCatComment("든든하게 먹었다냥")
+    }
+
+    @Test
+    fun `확인을 기다리던 식사의 첫 접수면 컷신을 뽑아 응답에 담는다`() {
+        givenMealToUpdate(createMealV2(MealStatus.CONFIRMING), jobId = 77L)
+        every { cutsceneService.createMealCutscene(userId, any(), CUTSCENE_APP_HEADER) } returns FOOD_CRITIC_RESPONSE
+
+        val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, CUTSCENE_APP_HEADER)
+
+        assertEquals(FOOD_CRITIC_RESPONSE, response.cutscene)
+        verify(exactly = 1) { cutsceneService.createMealCutscene(userId, any(), CUTSCENE_APP_HEADER) }
+    }
+
+    @Test
+    fun `계산이 끝난 식사를 다시 보내면 컷신을 뽑지 않는다`() {
+        val meal = createCompletedMealV2()
+        givenMealToUpdate(
+            meal,
+            jobId = 77L,
+            mealFoods = listOf(
+                createFilledMealFood("잡곡밥", portion = "1.0", calory = "300", iconId = 5L),
+                createFilledMealFood("불고기", portion = "2.0", calory = "350", iconId = 12L),
+            ),
+        )
+
+        val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, CUTSCENE_APP_HEADER)
+
+        assertNull(response.cutscene)
+        verify(exactly = 0) { cutsceneService.createMealCutscene(any(), any(), any()) }
     }
 
     @Test
@@ -1958,3 +2000,17 @@ class MealServiceTest {
 
 // 도감 기능이 없는 옛 앱의 요청. 컷신을 뽑지 않는다.
 private val OLD_APP_HEADER = CommonHeader(null, null, null, null, null, null)
+
+// 도감 기능이 있는 앱의 요청.
+private val CUTSCENE_APP_HEADER = CommonHeader("2.3.0", null, "Android 14", null, null, "Asia/Seoul")
+
+private val FOOD_CRITIC_RESPONSE = MealCutsceneResponse(
+    cutsceneId = Cutscene.FOOD_CRITIC,
+    bundleId = CutsceneBundle.EVERYDAY,
+    isFirst = true,
+    isBundleCompleted = false,
+    bundleCollectedCount = 1,
+    bundleTotalCount = 12,
+    collectedCount = 1,
+    totalCount = 59,
+)
