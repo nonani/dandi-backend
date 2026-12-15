@@ -1,9 +1,12 @@
 package com.dandi.nyummy.meal.controller
 
 import com.dandi.nyummy.config.openapi.ApiErrorCodes
+import com.dandi.nyummy.cutscene.dto.TutorialMealResponse
 import com.dandi.nyummy.exception.errorcode.AuthErrorCode
 import com.dandi.nyummy.exception.errorcode.MealErrorCode
 import com.dandi.nyummy.exception.errorcode.S3ErrorCode
+import com.dandi.nyummy.header.CommonHeader
+import com.dandi.nyummy.header.CurrentCommonHeader
 import com.dandi.nyummy.language.CurrentLanguage
 import com.dandi.nyummy.language.enum.Language
 import com.dandi.nyummy.meal.dto.CreateAnalysisFeedbackRequest
@@ -154,14 +157,22 @@ class MealController(
         description = "튜토리얼 식사를 기록하고 보상 상자 우편을 하나 만든다. 요청 본문은 없다. " +
             "식사 기록은 남지 않아 기록 조회·연속 기록·오늘 식사 현황·하루 기록 횟수에 들어가지 않는다. " +
             "보상은 만료되지 않는 골드 상자이고, 상자에 든 아이템과 코인은 우편을 받을 때 알 수 있다. " +
-            "사용자당 한 번만 성공하며, 완료 여부는 홈 조회 API의 user.isTutorialCompleted로 확인한다.",
+            "사용자당 한 번만 성공하며, 완료 여부는 홈 조회 API의 user.isTutorialCompleted로 확인한다. " +
+            "도감 앱(X-OS-Version·X-App-Version이 최소 버전 이상)이면 컷신을 뽑아 도감에 넣고 200으로 그 컷신을 준다. " +
+            "옛 앱이면 컷신 없이 204다.",
     )
-    @ApiResponse(responseCode = "204", description = "생성 성공")
+    @ApiResponse(responseCode = "200", description = "생성 성공(도감 앱). 본문에 이번에 재생할 컷신을 담는다")
+    @ApiResponse(responseCode = "204", description = "생성 성공(도감 기능이 없는 옛 앱). 본문 없음")
     @ApiErrorCodes(meal = [MealErrorCode.TUTORIAL_ALREADY_COMPLETED])
     @PostMapping("/tutorial")
-    fun createTutorialMeal(@CurrentUser user: AuthUser, @CurrentLanguage language: Language): ResponseEntity<Void> {
-        mealService.createTutorialMeal(user.userId, language)
-        return ResponseEntity.noContent().build()
+    fun createTutorialMeal(
+        @CurrentUser user: AuthUser,
+        @CurrentLanguage language: Language,
+        @CurrentCommonHeader commonHeader: CommonHeader,
+    ): ResponseEntity<TutorialMealResponse> {
+        val cutscene = mealService.createTutorialMeal(user.userId, language, commonHeader)
+            ?: return ResponseEntity.noContent().build()
+        return ResponseEntity.ok(TutorialMealResponse(cutscene))
     }
 
     @Operation(

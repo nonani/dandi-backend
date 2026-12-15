@@ -1,11 +1,13 @@
 package com.dandi.nyummy.meal.service
 
+import com.dandi.nyummy.cutscene.service.CutsceneService
 import com.dandi.nyummy.exception.BusinessException
 import com.dandi.nyummy.exception.errorcode.AuthErrorCode
 import com.dandi.nyummy.exception.errorcode.CommonErrorCode
 import com.dandi.nyummy.exception.errorcode.ErrorCode
 import com.dandi.nyummy.exception.errorcode.MealErrorCode
 import com.dandi.nyummy.exception.errorcode.UserErrorCode
+import com.dandi.nyummy.header.CommonHeader
 import com.dandi.nyummy.image.dto.UploadedImageContentResult
 import com.dandi.nyummy.image.dto.UploadedImageResult
 import com.dandi.nyummy.image.enum.ImagePurpose
@@ -100,6 +102,7 @@ class MealServiceTest {
     private val mealFoodService = mockk<MealFoodService>()
     private val random = mockk<Random>()
     private val mailService = mockk<MailService>()
+    private val cutsceneService = mockk<CutsceneService>()
 
     private val mealService = MealService(
         mealRepository = mealRepository,
@@ -132,11 +135,13 @@ class MealServiceTest {
         mealFoodService = mealFoodService,
         random = random,
         mailService = mailService,
+        cutsceneService = cutsceneService,
     )
 
     private val savedMeal = slot<Meal>()
 
     init {
+        every { cutsceneService.createMealCutscene(any(), any(), any()) } returns null
         every { mealRepository.existsByImageKey(imageKey) } returns false
         every { mealAttemptService.validateDailyCount(userId) } just Runs
         every { mealAttemptService.validateCapturedAt(userId, any()) } just Runs
@@ -465,7 +470,7 @@ class MealServiceTest {
     fun `튜토리얼 식사를 만들면 완료 시각을 기록하고 골드 상자 우편을 만든다`() {
         val profile = givenProfile()
 
-        mealService.createTutorialMeal(userId, Language.KO)
+        mealService.createTutorialMeal(userId, Language.KO, OLD_APP_HEADER)
 
         assertEquals(now, profile.tutorialCompletedAt)
         verify(exactly = 1) {
@@ -486,7 +491,7 @@ class MealServiceTest {
         val profile = givenProfile(tutorialCompletedAt = completedAt)
 
         assertBusinessException(MealErrorCode.TUTORIAL_ALREADY_COMPLETED) {
-            mealService.createTutorialMeal(userId, Language.KO)
+            mealService.createTutorialMeal(userId, Language.KO, OLD_APP_HEADER)
         }
 
         assertEquals(completedAt, profile.tutorialCompletedAt)
@@ -497,7 +502,9 @@ class MealServiceTest {
     fun `프로필이 없으면 PROFILE_NOT_FOUND 예외를 던진다`() {
         every { profileRepository.findProfileWithLockByUserId(userId) } returns null
 
-        assertBusinessException(UserErrorCode.PROFILE_NOT_FOUND) { mealService.createTutorialMeal(userId, Language.KO) }
+        assertBusinessException(UserErrorCode.PROFILE_NOT_FOUND) {
+            mealService.createTutorialMeal(userId, Language.KO, OLD_APP_HEADER)
+        }
 
         verify(exactly = 0) { mailService.createTutorialRewardMail(any(), any(), any(), any(), any(), any()) }
     }
@@ -506,7 +513,7 @@ class MealServiceTest {
     fun `튜토리얼 식사는 식사 기록을 저장하지 않는다`() {
         givenProfile()
 
-        mealService.createTutorialMeal(userId, Language.KO)
+        mealService.createTutorialMeal(userId, Language.KO, OLD_APP_HEADER)
 
         verify(exactly = 0) { mealRepository.save(any()) }
         verify(exactly = 0) { mealTransactionService.createMeal(any(), any(), any(), any()) }
@@ -1090,7 +1097,7 @@ class MealServiceTest {
     fun `음식 목록을 보내면 프로필, 작업, 식사 순서로 잠그고 기다리던 작업을 id로 지운다`() {
         givenMealToUpdate(createMealV2(MealStatus.CONFIRMING), jobId = 77L)
 
-        mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+        mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
 
         // Worker도 작업 → 식사 순서로 잠근다. 순서가 다르면 서로를 기다리는 데드락이 난다.
         verifyOrder {
@@ -1105,7 +1112,7 @@ class MealServiceTest {
     fun `기다리던 작업이 없으면 작업을 지우지 않는다`() {
         givenMealToUpdate(createCompletedMealV2(), jobId = null)
 
-        mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+        mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
 
         verify(exactly = 0) { mealAnalysisJobRepository.deleteMealAnalysisJobById(any()) }
     }
@@ -1116,7 +1123,7 @@ class MealServiceTest {
         givenMealToUpdate(meal)
         every { mealAnalysisJobRepository.save(any()) } answers { firstArg() }
 
-        mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+        mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
 
         verify(exactly = 1) {
             mealFoodService.updateMealFoods(meal.id, foodsRequest.foods, MealInputCategory.PACKAGE)
@@ -1143,7 +1150,7 @@ class MealServiceTest {
         val job = slot<MealAnalysisJob>()
         every { mealAnalysisJobRepository.save(capture(job)) } answers { firstArg() }
 
-        mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.JA)
+        mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.JA, OLD_APP_HEADER)
 
         verify(exactly = 1) { mealFoodService.updateMealFoods(meal.id, foodsRequest.foods, meal.inputCategory) }
         assertEquals(meal.id, job.captured.mealId)
@@ -1165,7 +1172,7 @@ class MealServiceTest {
             ),
         )
 
-        val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+        val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
 
         assertEquals(MealStatus.COMPLETED, response.status)
         assertEquals(MealStatus.COMPLETED, meal.status)
@@ -1194,7 +1201,7 @@ class MealServiceTest {
         val job = slot<MealAnalysisJob>()
         every { mealAnalysisJobRepository.save(capture(job)) } answers { firstArg() }
 
-        val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+        val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
 
         // 인분은 Worker가 채운다. 빈 인분을 둔 채 합계를 내지 않는다.
         assertEquals(MealStatus.WAITING, response.status)
@@ -1211,7 +1218,7 @@ class MealServiceTest {
             mealFoods = listOf(createFilledMealFood("불고기", portion = "1.5", calory = "350", iconId = 12L)),
         )
 
-        val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+        val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
 
         assertEquals(MealStatus.WAITING, response.status)
         assertNull(meal.calory)
@@ -1236,7 +1243,7 @@ class MealServiceTest {
             val meal = createCompletedMealV2()
             givenMealToUpdate(meal, mealFoods = listOf(filled, mealFood))
 
-            val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+            val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
 
             assertEquals(MealStatus.WAITING, response.status)
             assertNull(meal.calory)
@@ -1249,7 +1256,7 @@ class MealServiceTest {
         val meal = createCompletedMealV2()
         givenMealToUpdate(meal)
 
-        val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+        val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
 
         assertEquals(MealStatus.WAITING, response.status)
         assertEquals(MealStatus.WAITING, meal.status)
@@ -1264,7 +1271,7 @@ class MealServiceTest {
         listOf(MealStatus.CONFIRMING, MealStatus.COMPLETED).forEach { status ->
             givenMealToUpdate(createMealV2(status))
 
-            val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+            val response = mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
 
             assertEquals(MealStatus.WAITING, response.status)
         }
@@ -1283,7 +1290,7 @@ class MealServiceTest {
             givenMealToUpdate(meal)
 
             assertBusinessException(MealErrorCode.MEAL_FOODS_NOT_UPDATABLE) {
-                mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+                mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
             }
 
             assertEquals(status, meal.status)
@@ -1298,7 +1305,7 @@ class MealServiceTest {
         givenMealToUpdate(meal)
 
         assertBusinessException(MealErrorCode.MEAL_FOODS_NOT_UPDATABLE) {
-            mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+            mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
         }
 
         assertEquals(MealStatus.COMPLETED, meal.status)
@@ -1317,7 +1324,7 @@ class MealServiceTest {
         val meal = createMealV2(MealStatus.CONFIRMING)
         givenMealToUpdate(meal)
 
-        mealService.updateMealFoodsV2(userId, mealId, request, Language.KO)
+        mealService.updateMealFoodsV2(userId, mealId, request, Language.KO, OLD_APP_HEADER)
 
         verify(exactly = 1) { mealFoodService.updateMealFoods(meal.id, request.foods, meal.inputCategory) }
     }
@@ -1329,7 +1336,7 @@ class MealServiceTest {
         )
 
         assertBusinessException(CommonErrorCode.INVALID_INPUT_VALUE) {
-            mealService.updateMealFoodsV2(userId, mealId, request, Language.KO)
+            mealService.updateMealFoodsV2(userId, mealId, request, Language.KO, OLD_APP_HEADER)
         }
 
         verify(exactly = 0) { profileRepository.findProfileWithLockByUserId(any()) }
@@ -1340,12 +1347,12 @@ class MealServiceTest {
     fun `음식 목록을 보낼 식사가 없거나 삭제됐으면 MEAL_NOT_FOUND 예외를 던진다`() {
         givenMealToUpdate(null)
         assertBusinessException(MealErrorCode.MEAL_NOT_FOUND) {
-            mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+            mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
         }
 
         givenMealToUpdate(createCompletedMealV2().apply { updateDeletedAt(now) })
         assertBusinessException(MealErrorCode.MEAL_NOT_FOUND) {
-            mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+            mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
         }
 
         verify(exactly = 0) { mealFoodService.updateMealFoods(any(), any(), any()) }
@@ -1358,7 +1365,7 @@ class MealServiceTest {
         givenMealToUpdate(meal, jobId = 77L)
 
         assertBusinessException(AuthErrorCode.FORBIDDEN) {
-            mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+            mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
         }
 
         assertEquals(MealStatus.COMPLETED, meal.status)
@@ -1371,7 +1378,7 @@ class MealServiceTest {
         every { profileRepository.findProfileWithLockByUserId(userId) } returns null
 
         assertBusinessException(UserErrorCode.PROFILE_NOT_FOUND) {
-            mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO)
+            mealService.updateMealFoodsV2(userId, mealId, foodsRequest, Language.KO, OLD_APP_HEADER)
         }
 
         verify(exactly = 0) { mealAnalysisJobRepository.findIdByMealId(any()) }
@@ -1948,3 +1955,6 @@ class MealServiceTest {
         assertEquals(Nutrition(calory = 2000, carbs = 250, protein = 100, fat = 70), response.dailyNutrition.target)
     }
 }
+
+// 도감 기능이 없는 옛 앱의 요청. 컷신을 뽑지 않는다.
+private val OLD_APP_HEADER = CommonHeader(null, null, null, null, null, null)

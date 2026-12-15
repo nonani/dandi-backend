@@ -3,6 +3,7 @@ package com.dandi.nyummy.meal.service
 import com.dandi.nyummy.auth.enum.AuthProvider
 import com.dandi.nyummy.exception.BusinessException
 import com.dandi.nyummy.exception.errorcode.MealErrorCode
+import com.dandi.nyummy.header.CommonHeader
 import com.dandi.nyummy.language.enum.Language
 import com.dandi.nyummy.meal.dto.MealFoodNutritionRequest
 import com.dandi.nyummy.meal.dto.MealFoodRecognitionResult
@@ -210,6 +211,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
                 ),
             ),
             language = Language.KO,
+            commonHeader = OLD_APP_HEADER,
         )
 
         val (savedBulgogi, savedRice, savedKimchi) = mealFoodRepository.findAllByMealIdOrderByDisplayOrderAsc(meal.id)
@@ -245,6 +247,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
                 ),
             ),
             language = Language.JA,
+            commonHeader = OLD_APP_HEADER,
         )
 
         val savedMealFoods = mealFoodRepository.findAllByMealIdOrderByDisplayOrderAsc(meal.id)
@@ -293,6 +296,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
                 foods = listOf(MealFoodRequest(mealFoodId = bulgogi.id, name = "불고기", portion = BigDecimal("2.0"))),
             ),
             language = Language.KO,
+            commonHeader = OLD_APP_HEADER,
         )
 
         assertEquals(MealStatus.COMPLETED, response.status)
@@ -316,7 +320,13 @@ class MealServiceV2IntegrationTest @Autowired constructor(
         assertNotNull(delayedJob.availableAt)
 
         val response =
-            mealService.updateMealFoodsV2(meal.userId, meal.id, createSameFoodsRequest(mealFoods), Language.KO)
+            mealService.updateMealFoodsV2(
+                meal.userId,
+                meal.id,
+                createSameFoodsRequest(mealFoods),
+                Language.KO,
+                OLD_APP_HEADER,
+            )
 
         assertEquals(MealStatus.WAITING, response.status)
         assertEquals(MealStatus.WAITING, mealRepository.findById(meal.id).orElseThrow().status)
@@ -342,7 +352,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
             )
 
             assertBusinessException(MealErrorCode.MEAL_FOODS_NOT_UPDATABLE) {
-                mealService.updateMealFoodsV2(meal.userId, meal.id, request, Language.KO)
+                mealService.updateMealFoodsV2(meal.userId, meal.id, request, Language.KO, OLD_APP_HEADER)
             }
 
             // 상태를 보기 전에 지운 작업 행도 트랜잭션과 함께 되돌아간다. 계산하던 Worker는 자기 작업을 그대로 끝낼 수 있다.
@@ -361,7 +371,9 @@ class MealServiceV2IntegrationTest @Autowired constructor(
             val request = createSameFoodsRequest(mealFoods)
 
             val failures =
-                runConcurrently(2) { mealService.updateMealFoodsV2(meal.userId, meal.id, request, Language.KO) }
+                runConcurrently(2) {
+                    mealService.updateMealFoodsV2(meal.userId, meal.id, request, Language.KO, OLD_APP_HEADER)
+                }
 
             // 프로필 행 잠금이 두 요청을 줄 세운다. 먼저 들어온 요청이 식사를 WAITING으로 바꾸므로 뒤 요청은 거절된다.
             assertEquals(1, failures.size, "$round 회 실패: $failures")
@@ -389,7 +401,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
 
             val failures = runConcurrently(requests.size) { index ->
                 val (meal, request) = requests[index]
-                mealService.updateMealFoodsV2(meal.userId, meal.id, request, Language.KO)
+                mealService.updateMealFoodsV2(meal.userId, meal.id, request, Language.KO, OLD_APP_HEADER)
             }
 
             assertTrue(failures.isEmpty(), "$round 회 실패: $failures")
@@ -409,7 +421,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
 
             val failures = runConcurrently(requests.size) { index ->
                 val (meal, _, request) = requests[index]
-                mealService.updateMealFoodsV2(meal.userId, meal.id, request, Language.KO)
+                mealService.updateMealFoodsV2(meal.userId, meal.id, request, Language.KO, OLD_APP_HEADER)
             }
 
             assertTrue(failures.isEmpty(), "$round 회 실패: $failures")
@@ -762,3 +774,6 @@ class MealServiceV2IntegrationTest @Autowired constructor(
         return results.mapNotNull { it.exceptionOrNull() }
     }
 }
+
+// 도감 기능이 없는 옛 앱의 요청. 컷신을 뽑지 않는다.
+private val OLD_APP_HEADER = CommonHeader(null, null, null, null, null, null)

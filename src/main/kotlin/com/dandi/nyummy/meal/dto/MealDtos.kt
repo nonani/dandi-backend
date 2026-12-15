@@ -1,5 +1,6 @@
 package com.dandi.nyummy.meal.dto
 
+import com.dandi.nyummy.cutscene.dto.MealCutsceneResponse
 import com.dandi.nyummy.mail.enum.RewardBoxCategory
 import com.dandi.nyummy.meal.enum.DailyNutritionEvaluation
 import com.dandi.nyummy.meal.enum.MealAnalysisVersion
@@ -58,6 +59,13 @@ data class MealResponse(
 )
 
 data class MealStatusResponse(val id: Long, val status: MealStatus)
+
+/**
+ * 음식 목록 보내기 v2 응답. [MealStatusResponse]에 컷신을 더했다.
+ *
+ * @property cutscene 사용자의 확인을 기다리던 식사의 첫 접수에 뽑은 컷신. 다시 보낸 목록이거나 옛 앱이면 null
+ */
+data class UpdateMealFoodsV2Response(val id: Long, val status: MealStatus, val cutscene: MealCutsceneResponse?)
 
 data class CreateMealResponse(val id: Long, val status: MealStatus, val rewardBoxCategory: RewardBoxCategory)
 

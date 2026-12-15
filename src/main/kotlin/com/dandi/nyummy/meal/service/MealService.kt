@@ -1,10 +1,13 @@
 package com.dandi.nyummy.meal.service
 
+import com.dandi.nyummy.cutscene.dto.MealCutsceneResponse
+import com.dandi.nyummy.cutscene.service.CutsceneService
 import com.dandi.nyummy.exception.BusinessException
 import com.dandi.nyummy.exception.errorcode.AuthErrorCode
 import com.dandi.nyummy.exception.errorcode.CommonErrorCode
 import com.dandi.nyummy.exception.errorcode.MealErrorCode
 import com.dandi.nyummy.exception.errorcode.UserErrorCode
+import com.dandi.nyummy.header.CommonHeader
 import com.dandi.nyummy.image.enum.ImagePurpose
 import com.dandi.nyummy.image.service.ImageService
 import com.dandi.nyummy.language.enum.Language
@@ -34,6 +37,7 @@ import com.dandi.nyummy.meal.dto.Nutrition
 import com.dandi.nyummy.meal.dto.TodayMealSummaryResponse
 import com.dandi.nyummy.meal.dto.UpdateMealFoodRequest
 import com.dandi.nyummy.meal.dto.UpdateMealFoodsRequest
+import com.dandi.nyummy.meal.dto.UpdateMealFoodsV2Response
 import com.dandi.nyummy.meal.dto.UpdateMealNameRequest
 import com.dandi.nyummy.meal.dto.UpdateMealNutritionRequest
 import com.dandi.nyummy.meal.entity.Meal
@@ -81,6 +85,7 @@ class MealService(
     private val mealFoodService: MealFoodService,
     private val random: Random,
     private val mailService: MailService,
+    private val cutsceneService: CutsceneService,
 ) {
 
     companion object {
@@ -330,7 +335,8 @@ class MealService(
      * @param mealId 음식 목록을 바꿀 식사 ID
      * @param request 음식 줄 전체를 담은 [UpdateMealFoodsRequest]
      * @param language 요청의 앱 언어. 새 작업에 실어 완료 푸시를 이 언어로 보낸다
-     * @return 다시 계산을 기다리면 WAITING, 요청 안에서 계산을 끝냈으면 COMPLETED를 담은 [MealStatusResponse]
+     * @param commonHeader 도감 앱인지와 기기 시간대를 읽는다
+     * @return 다시 계산을 기다리면 WAITING, 요청 안에서 계산을 끝냈으면 COMPLETED. CONFIRMING 식사의 첫 접수면 뽑은 컷신(옛 앱은 null)
      * @throws BusinessException [CommonErrorCode.INVALID_INPUT_VALUE] 인분이 0.5 단위가 아니거나, 없는 아이콘 id이거나, 같은 mealFoodId가 두 번 온 경우
      * @throws BusinessException [MealErrorCode.MEAL_NOT_FOUND] mealId에 해당하는 식사가 없거나, 삭제된 경우
      * @throws BusinessException [AuthErrorCode.FORBIDDEN] mealId에 해당하는 userId가 아닌 경우
@@ -343,7 +349,8 @@ class MealService(
         mealId: Long,
         request: UpdateMealFoodsRequest,
         language: Language,
-    ): MealStatusResponse {
+        commonHeader: CommonHeader,
+    ): UpdateMealFoodsV2Response {
         val hasInvalidPortion = request.foods.any { food ->
             food.portion?.let { it.remainder(MealFood.PORTION_STEP).signum() != 0 } == true
         }
@@ -358,10 +365,21 @@ class MealService(
             throw BusinessException(MealErrorCode.MEAL_FOODS_NOT_UPDATABLE)
         }
 
+        // 사용자의 확인을 기다리던 식사의 첫 접수에만 컷신을 뽑는다. 앱이 컷신을 재생하는 때(takeFoods)와 같다.
+        val isFirstSubmission = meal.status == MealStatus.CONFIRMING
         val mealFoods = mealFoodService.updateMealFoods(meal.id, request.foods, meal.inputCategory)
         recalculateMealNutrition(meal, mealFoods, language)
+        val cutscene = if (isFirstSubmission) {
+            cutsceneService.createMealCutscene(
+                userId,
+                meal.id,
+                commonHeader,
+            )
+        } else {
+            null
+        }
 
-        return meal.toMealStatusResponse()
+        return UpdateMealFoodsV2Response(id = meal.id, status = meal.status, cutscene = cutscene)
     }
 
     /**
@@ -582,11 +600,13 @@ class MealService(
      *
      * @param userId 튜토리얼을 하는 사용자 ID
      * @param language 요청의 앱 언어. 보상 상자 우편의 문구를 이 언어로 저장한다
+     * @param commonHeader 도감 앱인지와 기기 시간대를 읽는다
+     * @return 튜토리얼 식사의 컷신. 옛 앱이면 null
      * @throws BusinessException [UserErrorCode.PROFILE_NOT_FOUND] 가입 시 만들어져야 할 프로필이 없는 경우
      * @throws BusinessException [MealErrorCode.TUTORIAL_ALREADY_COMPLETED] 이미 튜토리얼을 완료한 경우
      */
     @Transactional
-    fun createTutorialMeal(userId: Long, language: Language) {
+    fun createTutorialMeal(userId: Long, language: Language, commonHeader: CommonHeader): MealCutsceneResponse? {
         val profile = profileRepository.findProfileWithLockByUserId(userId)
             ?: throw BusinessException(UserErrorCode.PROFILE_NOT_FOUND)
 
@@ -603,6 +623,7 @@ class MealService(
             itemIds = mealProperties.tutorialRewardBox.itemIds,
             language = language,
         )
+        return cutsceneService.createMealCutscene(userId, mealId = null, commonHeader)
     }
 
     /**

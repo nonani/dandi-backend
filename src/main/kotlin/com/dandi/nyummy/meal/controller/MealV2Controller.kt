@@ -1,9 +1,12 @@
 package com.dandi.nyummy.meal.controller
 
 import com.dandi.nyummy.config.openapi.ApiErrorCodes
+import com.dandi.nyummy.cutscene.dto.TutorialMealResponse
 import com.dandi.nyummy.exception.errorcode.AuthErrorCode
 import com.dandi.nyummy.exception.errorcode.MealErrorCode
 import com.dandi.nyummy.exception.errorcode.S3ErrorCode
+import com.dandi.nyummy.header.CommonHeader
+import com.dandi.nyummy.header.CurrentCommonHeader
 import com.dandi.nyummy.language.CurrentLanguage
 import com.dandi.nyummy.language.enum.Language
 import com.dandi.nyummy.meal.dto.CreateAnalysisFeedbackRequest
@@ -15,6 +18,7 @@ import com.dandi.nyummy.meal.dto.MealV2Response
 import com.dandi.nyummy.meal.dto.MonthlyMealsResponse
 import com.dandi.nyummy.meal.dto.UpdateMealFoodRequest
 import com.dandi.nyummy.meal.dto.UpdateMealFoodsRequest
+import com.dandi.nyummy.meal.dto.UpdateMealFoodsV2Response
 import com.dandi.nyummy.meal.dto.UpdateMealNameRequest
 import com.dandi.nyummy.meal.service.AnalysisFeedbackService
 import com.dandi.nyummy.meal.service.MealService
@@ -133,7 +137,9 @@ class MealV2Controller(
             "COMPLETED는 값을 새로 구할 것이 없을 때다(인분·순서만 바꿈, 줄을 지움, 영양·아이콘을 직접 적음. " +
             "한 번 계산이 끝난 식사만). " +
             "아직 인식 중(RECOGNIZING)이거나 계산을 기다리는 중·계산 중(WAITING·ANALYZING)이거나 실패(FAILED)한 식사, " +
-            "V1 식사는 받지 않는다.",
+            "V1 식사는 받지 않는다. " +
+            "사용자의 확인을 기다리던(CONFIRMING) 식사의 첫 접수이고 도감 앱이면 cutscene에 이번에 재생할 컷신을 담아 도감에 넣는다. " +
+            "COMPLETED 식사를 다시 보냈거나 옛 앱이면 cutscene은 null이다.",
     )
     @ApiErrorCodes(
         meal = [
@@ -149,7 +155,8 @@ class MealV2Controller(
         @Parameter(description = "식사 ID") @PathVariable("mealId") mealId: Long,
         @Valid @RequestBody request: UpdateMealFoodsRequest,
         @CurrentLanguage language: Language,
-    ): MealStatusResponse = mealService.updateMealFoodsV2(user.userId, mealId, request, language)
+        @CurrentCommonHeader commonHeader: CommonHeader,
+    ): UpdateMealFoodsV2Response = mealService.updateMealFoodsV2(user.userId, mealId, request, language, commonHeader)
 
     @Operation(
         summary = "음식 줄 수정 v2",
@@ -267,12 +274,18 @@ class MealV2Controller(
     }
 
     @Operation(summary = "튜토리얼 식사 생성 v2", description = "v1과 같다.")
-    @ApiResponse(responseCode = "204", description = "생성 성공")
+    @ApiResponse(responseCode = "200", description = "생성 성공(도감 앱). 본문에 이번에 재생할 컷신을 담는다")
+    @ApiResponse(responseCode = "204", description = "생성 성공(도감 기능이 없는 옛 앱). 본문 없음")
     @ApiErrorCodes(meal = [MealErrorCode.TUTORIAL_ALREADY_COMPLETED])
     @PostMapping("/tutorial")
-    fun createTutorialMealV2(@CurrentUser user: AuthUser, @CurrentLanguage language: Language): ResponseEntity<Void> {
-        mealService.createTutorialMeal(user.userId, language)
-        return ResponseEntity.noContent().build()
+    fun createTutorialMealV2(
+        @CurrentUser user: AuthUser,
+        @CurrentLanguage language: Language,
+        @CurrentCommonHeader commonHeader: CommonHeader,
+    ): ResponseEntity<TutorialMealResponse> {
+        val cutscene = mealService.createTutorialMeal(user.userId, language, commonHeader)
+            ?: return ResponseEntity.noContent().build()
+        return ResponseEntity.ok(TutorialMealResponse(cutscene))
     }
 
     @Operation(
