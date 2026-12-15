@@ -367,7 +367,7 @@ class MealService(
         val mealFoods = mealFoodService.updateMealFoods(meal.id, request.foods, meal.inputCategory)
         recalculateMealNutrition(meal, mealFoods, language)
 
-        val cutscene = if (isFirstSubmission) cutsceneService.pickMealCutscene() else null
+        val cutscene = if (isFirstSubmission) cutsceneService.pickMealCutscene(userId, meal.id) else null
         return UpdateMealFoodsV2Response(id = meal.id, status = meal.status, cutscene = cutscene)
     }
 

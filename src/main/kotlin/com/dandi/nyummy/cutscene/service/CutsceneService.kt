@@ -2,11 +2,13 @@ package com.dandi.nyummy.cutscene.service
 
 import com.dandi.nyummy.cutscene.calculator.pickCutscene
 import com.dandi.nyummy.cutscene.dto.MealCutsceneResponse
+import com.dandi.nyummy.cutscene.repository.UserCutsceneRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlin.random.Random
 
 /**
@@ -15,6 +17,7 @@ import kotlin.random.Random
 @Service
 class CutsceneService(
     private val cutsceneBundleService: CutsceneBundleService,
+    private val userCutsceneRepository: UserCutsceneRepository,
     private val clock: Clock,
     private val random: Random,
 ) {
@@ -24,22 +27,47 @@ class CutsceneService(
     }
 
     /**
-     * 접수된 식사에 재생할 컷신을 뽑는다. 저장하지 않는다.
+     * 접수된 식사에 재생할 컷신을 뽑고, 처음 만난 컷신이면 도감에 남긴다. 식사 접수 트랜잭션 안에서 부른다.
      *
      * 앱 버전으로 가르지 않는다. 옛 앱은 응답의 컷신을 모르고 지금처럼 스스로 뽑는다.
-     * 시각과 요일은 Asia/Seoul로 구한다.
+     * 시각과 요일은 Asia/Seoul로 구한다. 처음 만난 시각은 초 단위로 남긴다.
      *
-     * @return 컷신. 목록 데이터가 틀려 뽑지 못하면 null
+     * @return 컷신과 이번 것까지 포함한 진행 수. 목록 데이터가 틀려 뽑지 못하면 null
      */
-    fun pickMealCutscene(): MealCutsceneResponse? {
-        val now = Instant.now(clock).atZone(ZONE)
+    fun pickMealCutscene(userId: Long, mealId: Long): MealCutsceneResponse? {
+        val now = Instant.now(clock)
+        val zonedNow = now.atZone(ZONE)
+        val bundles = cutsceneBundleService.getCutsceneBundles()
         // 컷신은 식사 접수의 덤이다. 목록 데이터가 틀려 뽑지 못해도 식사 접수 트랜잭션은 되돌리지 않고 컷신만 뺀다.
         val cutscene = try {
-            pickCutscene(cutsceneBundleService.getCutsceneBundles(), now.hour, now.dayOfWeek, random)
+            pickCutscene(bundles, zonedNow.hour, zonedNow.dayOfWeek, random)
         } catch (e: IllegalStateException) {
             logger.error("컷신을 뽑지 못해 컷신 없이 응답합니다", e)
             return null
         }
-        return MealCutsceneResponse(cutsceneId = cutscene.id)
+
+        // 저장과 진행 수 조회는 감싸지 않는다. 리포지토리 호출에서 난 DB 예외는 잡아도 이미 트랜잭션을 rollback-only로
+        // 만들어 식사 접수를 살릴 수 없다. 중복은 INSERT IGNORE라 예외가 나지 않고, 그 밖의 DB 오류는 식사 저장도 같이 실패한다.
+        val isFirst = userCutsceneRepository.createUserCutsceneIfAbsent(
+            userId = userId,
+            cutsceneId = cutscene.id,
+            firstMetAt = now.truncatedTo(ChronoUnit.SECONDS),
+            firstMealId = mealId,
+        ) == 1
+        val collectedIds = userCutsceneRepository.findCutsceneIdsWithLockByUserId(userId).toSet()
+        val bundleCutsceneIds = bundles.single { it.id == cutscene.bundleId }.cutscenes.map { it.id }
+        val bundleCollectedCount = bundleCutsceneIds.count { it in collectedIds }
+        val allCutsceneIds = bundles.flatMap { bundle -> bundle.cutscenes.map { it.id } }
+
+        return MealCutsceneResponse(
+            cutsceneId = cutscene.id,
+            bundleId = cutscene.bundleId,
+            isFirst = isFirst,
+            isBundleCompleted = isFirst && bundleCollectedCount == bundleCutsceneIds.size,
+            bundleCollectedCount = bundleCollectedCount,
+            bundleTotalCount = bundleCutsceneIds.size,
+            collectedCount = allCutsceneIds.count { it in collectedIds },
+            totalCount = allCutsceneIds.size,
+        )
     }
 }

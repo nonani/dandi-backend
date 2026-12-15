@@ -12,6 +12,8 @@ fun CutsceneBundle.toCutsceneBundleResult(cutscenes: List<Cutscene>) = CutsceneB
     endHour = endHour,
     pickRate = pickRate,
     isEverydayMixed = isEverydayMixed,
+    lockedDescription = lockedDescription,
+    lockedDescriptionTranslations = lockedDescriptionTranslations,
     cutscenes = cutscenes.sortedBy { it.displayOrder }.map { it.toCutsceneResult() },
 )
 
@@ -19,6 +21,8 @@ fun Cutscene.toCutsceneResult() = CutsceneResult(
     id = id,
     bundleId = bundleId,
     displayOrder = displayOrder,
+    name = name,
+    nameTranslations = nameTranslations,
     daysOfWeek = daysOfWeek,
     startHour = startHour,
     endHour = endHour,
