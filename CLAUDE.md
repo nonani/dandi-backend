@@ -170,6 +170,12 @@
 - 고양이 코멘트 `CatComment`(`catComment`, `CatCommentClient`, Feedback·Message 금지 — Feedback은 분석 평가)
 - 탄단지가 칼로리에서 차지하는 비율 `CaloryShare`(Ratio·Rate 금지 — Rate는 0~100 정수 퍼센트), 목표 구성비보다 많은·부족한 영양소 `Excess`·`Lacking`(`CaloryShareBalanceResult`, Over·Under 금지)
 
+### 도감
+
+- 컷신 `Cutscene`(`cutsceneId`), 컷신 묶음 `CutsceneBundle`(`bundleId`, Group·Chapter·Set 금지), 냐미 이야기 도감 `CutsceneCollection`(Album·Book 금지)
+- 사용자가 얻은 컷신 `UserCutscene`, 처음 만난 때 `firstMetAt`, 상세를 연 때 `viewedAt`(null이면 NEW)
+- 묶음 보상 받은 기록 `CutsceneBundleReward`(준 코인 `coinQuantity`), 보상 상태 `CutsceneBundleRewardStatus` — 우편 보상 `Reward`·보상 상자 `RewardBox`와 다른 것
+
 ### 스트릭
 
 - 연속 기록 `Streak`(`streakDays`, 패키지 streak) — 식사 기록 외의 연속 기록이 생겨도 이 단어를 쓴다
