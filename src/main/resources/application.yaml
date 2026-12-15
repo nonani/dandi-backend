@@ -263,6 +263,22 @@ app:
     package-nutrition:
       # 처음 보는 제품에서 모델이 구한 값이 사진에 적힌 값과 벗어나도 되는 비율. 넘으면 불일치로 기록한다. 사진 값을 저장할지와는 상관없다.
       tolerance: 0.1
+  cutscene:
+    # 도감 기능이 있는 첫 앱 버전. 플랫폼은 X-OS-Version 앞머리(Android ·iOS )로 가른다. 이보다 낮은 앱의 식사는 도감에 넣지 않는다.
+    # 도감 앱이 출시되기 전에는 9.9.9로 두어 어떤 앱도 해당하지 않게 한다.
+    min-app-version:
+      android: ${CUTSCENE_MIN_APP_VERSION_ANDROID:9.9.9}
+      ios: ${CUTSCENE_MIN_APP_VERSION_IOS:9.9.9}
+    # 묶음을 다 모으면 주는 코인. 앱은 도감 조회 응답의 값을 화면에 쓰므로 여기만 바꾸면 된다.
+    bundle-reward-coin-quantities:
+      EVERYDAY: 100
+      MORNING: 100
+      LUNCH: 80
+      DINNER: 80
+      LATE_NIGHT: 100
+      RARE: 300
+      WEEKDAY: 50
+
   report:
     # 리포트 가격(코인). 첫 리포트는 무료다.
     list-price: 100
