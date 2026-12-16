@@ -6,6 +6,7 @@
 
 -- user_cutscenes: 사용자가 만난 컷신. 사용자와 컷신마다 한 행이고 처음 만났을 때만 넣는다.
 -- first_meal_id는 처음 만난 식사다. 식사를 지워도 기록은 남아야 해서 FK를 두지 않는다.
+-- 튜토리얼에서 만난 기본 컷신은 meals 행이 없어(튜토리얼은 식사 기록을 만들지 않는다) NULL이다.
 -- viewed_at은 도감에서 상세를 처음 연 시각이다. NULL이면 NEW로 보인다.
 -- 회원 탈퇴는 소프트 삭제라 users 행이 남으므로, 탈퇴 처리에서 이 사용자의 행을 직접 지운다.
 CREATE TABLE user_cutscenes
@@ -14,7 +15,7 @@ CREATE TABLE user_cutscenes
     user_id       BIGINT    NOT NULL,
     cutscene_id   BIGINT    NOT NULL,
     first_met_at  TIMESTAMP NOT NULL,
-    first_meal_id BIGINT    NOT NULL,
+    first_meal_id BIGINT    NULL,
     viewed_at     TIMESTAMP NULL,
     CONSTRAINT uk_user_cutscenes_user_id_cutscene_id UNIQUE (user_id, cutscene_id),
     CONSTRAINT fk_user_cutscenes_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
