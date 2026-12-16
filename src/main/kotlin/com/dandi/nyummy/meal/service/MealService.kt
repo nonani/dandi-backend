@@ -1,5 +1,6 @@
 package com.dandi.nyummy.meal.service
 
+import com.dandi.nyummy.cutscene.service.CutsceneService
 import com.dandi.nyummy.exception.BusinessException
 import com.dandi.nyummy.exception.errorcode.AuthErrorCode
 import com.dandi.nyummy.exception.errorcode.CommonErrorCode
@@ -34,6 +35,7 @@ import com.dandi.nyummy.meal.dto.Nutrition
 import com.dandi.nyummy.meal.dto.TodayMealSummaryResponse
 import com.dandi.nyummy.meal.dto.UpdateMealFoodRequest
 import com.dandi.nyummy.meal.dto.UpdateMealFoodsRequest
+import com.dandi.nyummy.meal.dto.UpdateMealFoodsV2Response
 import com.dandi.nyummy.meal.dto.UpdateMealNameRequest
 import com.dandi.nyummy.meal.dto.UpdateMealNutritionRequest
 import com.dandi.nyummy.meal.entity.Meal
@@ -81,6 +83,7 @@ class MealService(
     private val mealFoodService: MealFoodService,
     private val random: Random,
     private val mailService: MailService,
+    private val cutsceneService: CutsceneService,
 ) {
 
     companion object {
@@ -330,7 +333,8 @@ class MealService(
      * @param mealId 음식 목록을 바꿀 식사 ID
      * @param request 음식 줄 전체를 담은 [UpdateMealFoodsRequest]
      * @param language 요청의 앱 언어. 새 작업에 실어 완료 푸시를 이 언어로 보낸다
-     * @return 다시 계산을 기다리면 WAITING, 요청 안에서 계산을 끝냈으면 COMPLETED를 담은 [MealStatusResponse]
+     * @return 다시 계산을 기다리면 WAITING, 요청 안에서 계산을 끝냈으면 COMPLETED.
+     *   확인을 기다리던(CONFIRMING) 식사의 첫 접수이면 재생할 컷신도 담는다
      * @throws BusinessException [CommonErrorCode.INVALID_INPUT_VALUE] 인분이 0.5 단위가 아니거나, 없는 아이콘 id이거나, 같은 mealFoodId가 두 번 온 경우
      * @throws BusinessException [MealErrorCode.MEAL_NOT_FOUND] mealId에 해당하는 식사가 없거나, 삭제된 경우
      * @throws BusinessException [AuthErrorCode.FORBIDDEN] mealId에 해당하는 userId가 아닌 경우
@@ -343,7 +347,7 @@ class MealService(
         mealId: Long,
         request: UpdateMealFoodsRequest,
         language: Language,
-    ): MealStatusResponse {
+    ): UpdateMealFoodsV2Response {
         val hasInvalidPortion = request.foods.any { food ->
             food.portion?.let { it.remainder(MealFood.PORTION_STEP).signum() != 0 } == true
         }
@@ -358,10 +362,13 @@ class MealService(
             throw BusinessException(MealErrorCode.MEAL_FOODS_NOT_UPDATABLE)
         }
 
+        // 앱이 컷신을 재생하는 때는 확인을 기다리던 식사의 첫 접수뿐이다. 다시 보낸 목록에는 뽑지 않는다.
+        val isFirstSubmission = meal.status == MealStatus.CONFIRMING
         val mealFoods = mealFoodService.updateMealFoods(meal.id, request.foods, meal.inputCategory)
         recalculateMealNutrition(meal, mealFoods, language)
 
-        return meal.toMealStatusResponse()
+        val cutscene = if (isFirstSubmission) cutsceneService.pickMealCutscene() else null
+        return UpdateMealFoodsV2Response(id = meal.id, status = meal.status, cutscene = cutscene)
     }
 
     /**
