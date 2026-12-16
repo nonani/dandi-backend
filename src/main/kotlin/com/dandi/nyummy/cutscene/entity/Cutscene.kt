@@ -15,7 +15,8 @@ import java.time.DayOfWeek
  *
  * @property bundleId 속한 묶음([CutsceneBundle.id])
  * @property displayOrder 묶음 안의 순서
- * @property name 관리용 한국어 이름
+ * @property name 앱에 보여 줄 한국어(원본 언어) 이름
+ * @property nameTranslations [name]의 번역. 키는 언어 코드이고 원본(한국어)은 넣지 않는다
  * @property daysOfWeek 이 편만 나오는 요일. null이면 요일을 가리지 않는다
  * @property startHour 이 편만 나오는 시각의 시작(Asia/Seoul의 시). null이면 시각을 가리지 않는다
  * @property endHour 이 편만 나오는 시각의 끝(포함하지 않음)
@@ -45,4 +46,8 @@ class Cutscene(
 
     @Column(name = "end_hour")
     val endHour: Int?,
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "name_translations")
+    val nameTranslations: Map<String, String>? = null,
 )
