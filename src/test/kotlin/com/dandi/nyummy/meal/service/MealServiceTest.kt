@@ -141,7 +141,8 @@ class MealServiceTest {
 
     init {
         every { mealRepository.existsByImageKey(imageKey) } returns false
-        every { cutsceneService.pickMealCutscene() } returns null
+        every { cutsceneService.pickMealCutscene(any(), any()) } returns null
+        every { cutsceneService.createTutorialCutscene(any()) } just Runs
         every { mealAttemptService.validateDailyCount(userId) } just Runs
         every { mealAttemptService.validateCapturedAt(userId, any()) } just Runs
         // 굴린 값 85는 골드(80~99), 골드 범위(350~500)에서 412코인을 뽑는다.
