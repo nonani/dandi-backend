@@ -24,6 +24,9 @@ class CutsceneService(
     companion object {
         private val logger = LoggerFactory.getLogger(CutsceneService::class.java)
         private val ZONE: ZoneId = ZoneId.of("Asia/Seoul")
+
+        /** 튜토리얼에서 앱이 항상 재생하는 기본 컷신. */
+        const val TUTORIAL_CUTSCENE_ID = 1L
     }
 
     /**
@@ -68,6 +71,25 @@ class CutsceneService(
             bundleTotalCount = bundleCutsceneIds.size,
             collectedCount = allCutsceneIds.count { it in collectedIds },
             totalCount = allCutsceneIds.size,
+        )
+    }
+
+    /**
+     * 튜토리얼에서 재생한 기본 컷신을 도감에 남긴다. 튜토리얼 완료 트랜잭션 안에서 부른다.
+     *
+     * 튜토리얼에서는 서버가 뽑지 않고 앱이 항상 [TUTORIAL_CUTSCENE_ID]를 재생하므로 그 컷신만 남긴다.
+     * 앱 버전으로 가르지 않는다. 옛 앱은 도감 화면이 없어 남겨도 보이지 않는다.
+     * 튜토리얼은 meals 행을 만들지 않아 처음 만난 식사는 null이다.
+     *
+     * 이미 있으면 INSERT IGNORE로 넘어가 오류가 나지 않는다. 그 밖의 DB 오류는 [pickMealCutscene]과 같은 이유로
+     * 감싸지 않아 튜토리얼 완료와 함께 실패한다.
+     */
+    fun createTutorialCutscene(userId: Long) {
+        userCutsceneRepository.createUserCutsceneIfAbsent(
+            userId = userId,
+            cutsceneId = TUTORIAL_CUTSCENE_ID,
+            firstMetAt = Instant.now(clock).truncatedTo(ChronoUnit.SECONDS),
+            firstMealId = null,
         )
     }
 }

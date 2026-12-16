@@ -18,6 +18,7 @@ interface UserCutsceneRepository : JpaRepository<UserCutscene, Long> {
      * 같은 사용자의 식사 두 건이 동시에 같은 컷신을 뽑아도 유니크 키로 한 건만 들어간다.
      * 예외 대신 넣은 행 수로 처음인지 알려 주어, 식사 접수 트랜잭션을 되돌리지 않는다.
      *
+     * @param firstMealId 처음 만난 식사. 튜토리얼에서 만났으면 null
      * @return 넣었으면 1, 이미 있었으면 0
      */
     @Modifying(flushAutomatically = true)
@@ -30,7 +31,7 @@ interface UserCutsceneRepository : JpaRepository<UserCutscene, Long> {
         @Param("userId") userId: Long,
         @Param("cutsceneId") cutsceneId: Long,
         @Param("firstMetAt") firstMetAt: Instant,
-        @Param("firstMealId") firstMealId: Long,
+        @Param("firstMealId") firstMealId: Long?,
     ): Int
 
     /**
