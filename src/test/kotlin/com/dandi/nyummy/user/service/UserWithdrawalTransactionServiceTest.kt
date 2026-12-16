@@ -2,6 +2,8 @@ package com.dandi.nyummy.user.service
 
 import com.dandi.nyummy.auth.enum.AuthProvider
 import com.dandi.nyummy.auth.repository.RefreshTokenRepository
+import com.dandi.nyummy.cutscene.repository.CutsceneBundleRewardRepository
+import com.dandi.nyummy.cutscene.repository.UserCutsceneRepository
 import com.dandi.nyummy.exception.BusinessException
 import com.dandi.nyummy.exception.errorcode.ErrorCode
 import com.dandi.nyummy.exception.errorcode.UserErrorCode
@@ -45,6 +47,10 @@ class UserWithdrawalTransactionServiceTest {
         deviceTokenRepository = deviceTokenRepository,
         inquiryRepository = inquiryRepository,
         pushHistoryRepository = pushHistoryRepository,
+        userCutsceneRepository = mockk<UserCutsceneRepository> { every { deleteByUserId(any()) } returns 0 },
+        cutsceneBundleRewardRepository = mockk<CutsceneBundleRewardRepository> {
+            every { deleteByUserId(any()) } returns 0
+        },
     )
 
     @Test

@@ -367,7 +367,7 @@ class MealService(
         val mealFoods = mealFoodService.updateMealFoods(meal.id, request.foods, meal.inputCategory)
         recalculateMealNutrition(meal, mealFoods, language)
 
-        val cutscene = if (isFirstSubmission) cutsceneService.pickMealCutscene() else null
+        val cutscene = if (isFirstSubmission) cutsceneService.pickMealCutscene(userId, meal.id) else null
         return UpdateMealFoodsV2Response(id = meal.id, status = meal.status, cutscene = cutscene)
     }
 
@@ -580,6 +580,8 @@ class MealService(
      * 기록 조회·연속 기록·오늘 식사 현황·하루 시도 횟수에 들어가면 안 된다. 행을 만들고 조회마다 빼면
      * 앞으로 생길 조회도 매번 빼야 하므로, 프로필에 완료 시각만 남긴다.
      *
+     * 앱이 튜토리얼에서 재생하는 기본 컷신도 도감에 남긴다([CutsceneService.createTutorialCutscene]).
+     *
      * 보상은 골드 상자이고 만료되지 않는다. 상자에 든 아이템·코인은 설정(app.meal.tutorial-reward-box)에서 읽는다.
      * 가입 때 배경만 지급하므로, 나머지 기본 아이템은 이 상자를 받을 때 생긴다.
      *
@@ -610,6 +612,7 @@ class MealService(
             itemIds = mealProperties.tutorialRewardBox.itemIds,
             language = language,
         )
+        cutsceneService.createTutorialCutscene(userId)
     }
 
     /**

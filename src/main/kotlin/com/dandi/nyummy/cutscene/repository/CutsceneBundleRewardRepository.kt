@@ -9,6 +9,8 @@ import org.springframework.data.repository.query.Param
 interface CutsceneBundleRewardRepository : JpaRepository<CutsceneBundleReward, Long> {
     fun findAllByUserId(userId: Long): List<CutsceneBundleReward>
 
+    fun findByUserIdAndBundleId(userId: Long, bundleId: String): CutsceneBundleReward?
+
     /**
      * 사용자가 묶음 보상을 받은 기록을 전부 물리 삭제한다. 회원 탈퇴에서 호출한다.
      */

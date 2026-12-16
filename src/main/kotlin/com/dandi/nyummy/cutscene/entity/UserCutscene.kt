@@ -39,4 +39,9 @@ class UserCutscene(
 
     val isNew: Boolean
         get() = viewedAt == null
+
+    /** 상세를 처음 연 시각을 남긴다. 이미 열었으면 처음 시각을 그대로 둔다. */
+    fun updateViewedAt(now: Instant) {
+        if (viewedAt == null) viewedAt = now
+    }
 }

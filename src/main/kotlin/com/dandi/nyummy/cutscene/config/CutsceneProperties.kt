@@ -16,4 +16,10 @@ data class CutsceneProperties(val bundleRewardCoinQuantities: Map<String, Int>) 
             }
         }
     }
+
+    /**
+     * @throws IllegalStateException 그 묶음의 보상 코인이 설정에 없는 경우
+     */
+    fun getBundleRewardCoinQuantity(bundleId: String): Int = bundleRewardCoinQuantities[bundleId]
+        ?: throw IllegalStateException("app.cutscene.bundle-reward-coin-quantities.$bundleId 가 없습니다")
 }
