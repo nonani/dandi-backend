@@ -263,6 +263,16 @@ app:
     package-nutrition:
       # 처음 보는 제품에서 모델이 구한 값이 사진에 적힌 값과 벗어나도 되는 비율. 넘으면 불일치로 기록한다. 사진 값을 저장할지와는 상관없다.
       tolerance: 0.1
+  cutscene:
+    # 묶음을 다 모으면 주는 코인(키는 묶음 id). 바꿔도 이미 받은 기록은 받을 때의 값을 보여 준다.
+    bundle-reward-coin-quantities:
+      EVERYDAY: 100
+      MORNING: 100
+      LUNCH: 80
+      DINNER: 80
+      LATE_NIGHT: 100
+      RARE: 300
+      WEEKDAY: 50
   report:
     # 리포트 가격(코인). 첫 리포트는 무료다.
     list-price: 100
