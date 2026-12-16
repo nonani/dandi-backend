@@ -15,6 +15,7 @@ import com.dandi.nyummy.meal.dto.MealV2Response
 import com.dandi.nyummy.meal.dto.MonthlyMealsResponse
 import com.dandi.nyummy.meal.dto.UpdateMealFoodRequest
 import com.dandi.nyummy.meal.dto.UpdateMealFoodsRequest
+import com.dandi.nyummy.meal.dto.UpdateMealFoodsV2Response
 import com.dandi.nyummy.meal.dto.UpdateMealNameRequest
 import com.dandi.nyummy.meal.service.AnalysisFeedbackService
 import com.dandi.nyummy.meal.service.MealService
@@ -133,7 +134,9 @@ class MealV2Controller(
             "COMPLETED는 값을 새로 구할 것이 없을 때다(인분·순서만 바꿈, 줄을 지움, 영양·아이콘을 직접 적음. " +
             "한 번 계산이 끝난 식사만). " +
             "아직 인식 중(RECOGNIZING)이거나 계산을 기다리는 중·계산 중(WAITING·ANALYZING)이거나 실패(FAILED)한 식사, " +
-            "V1 식사는 받지 않는다.",
+            "V1 식사는 받지 않는다. " +
+            "확인을 기다리던(CONFIRMING) 식사의 첫 접수이면 서버가 컷신을 뽑아 cutscene.cutsceneId에 재생할 컷신의 숫자 id를 담는다. " +
+            "다시 보낸 목록이거나 뽑지 못하면 cutscene이 null이다. 앱 버전으로 가르지 않는다.",
     )
     @ApiErrorCodes(
         meal = [
@@ -149,7 +152,7 @@ class MealV2Controller(
         @Parameter(description = "식사 ID") @PathVariable("mealId") mealId: Long,
         @Valid @RequestBody request: UpdateMealFoodsRequest,
         @CurrentLanguage language: Language,
-    ): MealStatusResponse = mealService.updateMealFoodsV2(user.userId, mealId, request, language)
+    ): UpdateMealFoodsV2Response = mealService.updateMealFoodsV2(user.userId, mealId, request, language)
 
     @Operation(
         summary = "음식 줄 수정 v2",
