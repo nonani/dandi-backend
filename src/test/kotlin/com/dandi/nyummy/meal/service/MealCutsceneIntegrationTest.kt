@@ -63,6 +63,7 @@ import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.mysql.MySQLContainer
 import java.math.BigDecimal
+import java.sql.DriverManager
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -356,6 +357,61 @@ class MealCutsceneIntegrationTest @Autowired constructor(
 
             val saved = getMeal(meal)
             assertEquals(Triple(MealStatus.COMPLETED, 350, 13L), Triple(saved.status, saved.calory, saved.cutsceneId))
+        }
+    }
+
+    /**
+     * 받기와 음식 목록 보내기는 모두 프로필 → 식사 순으로 잠가야 한다. 한쪽이 식사부터 잠그면 서로를 기다린다.
+     *
+     * 프로필을 미리 잠가 두 요청을 정한 순서로 세운 뒤 놓는다. 뒤에 선 요청이 식사를 이미 쥐고 있으면 앞선 요청이 그 식사를
+     * 기다리게 되어 매번 교착이 난다. 어느 쪽 순서가 바뀌어도 잡도록 두 요청을 번갈아 앞에 세운다.
+     */
+    @Test
+    fun `음식 목록 보내기와 받기가 같은 식사에서 겹쳐도 교착 없이 둘 다 끝난다`() {
+        listOf(true, false).forEach { isSubmitFirst ->
+            val meal = createMeal(createUser(), MealStatus.COMPLETED)
+            val submit = { submitFoods(meal, name = "제육볶음") }
+            val claimCutscene = { claim(meal) }
+            val requests = if (isSubmitFirst) listOf(submit, claimCutscene) else listOf(claimCutscene, submit)
+            val executor = Executors.newFixedThreadPool(requests.size)
+            val failures = try {
+                transactionTemplate.execute {
+                    profileRepository.findProfileWithLockByUserId(meal.userId)
+                    requests.mapIndexed { index, request ->
+                        executor.submit(Callable { runCatching { request() } })
+                            .also { awaitProfileLockWaits(index + 1) }
+                    }
+                }.mapNotNull { it.get(30, TimeUnit.SECONDS).exceptionOrNull() }
+            } finally {
+                executor.shutdown()
+            }
+
+            assertEquals(emptyList(), failures, "음식 목록 보내기가 먼저: $isSubmitFirst")
+            val saved = getMeal(meal)
+            assertEquals(MealStatus.WAITING to 13L, saved.status to saved.cutsceneId)
+            assertEquals("제육볶음", getMealFood(meal).name)
+            assertEquals(1, mealAnalysisJobRepository.findAll().count { it.mealId == meal.id })
+            assertEquals(listOf(13L to meal.id), getUserCutscenes(meal.userId).map { it.cutsceneId to it.firstMealId })
+        }
+    }
+
+    /** 프로필 행을 기다리는 잠금이 [expected]개가 될 때까지 기다린다. performance_schema 권한이 필요해 root로 읽는다. */
+    private fun awaitProfileLockWaits(expected: Int) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        DriverManager.getConnection(mysql.jdbcUrl, "root", mysql.password).use { connection ->
+            connection.prepareStatement(
+                "SELECT COUNT(*) FROM performance_schema.data_locks WHERE OBJECT_NAME = 'profiles' AND LOCK_STATUS = 'WAITING'",
+            ).use { statement ->
+                while (true) {
+                    val count = statement.executeQuery().use {
+                        it.next()
+                        it.getInt(1)
+                    }
+                    if (count == expected) return
+                    check(System.nanoTime() < deadline) { "프로필 잠금을 기다리는 요청이 ${expected}개여야 하는데 ${count}개입니다" }
+                    Thread.sleep(20)
+                }
+            }
         }
     }
 
