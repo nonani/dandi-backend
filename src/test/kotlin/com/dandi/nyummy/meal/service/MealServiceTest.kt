@@ -66,6 +66,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -482,6 +483,7 @@ class MealServiceTest {
                 itemIds = listOf(2L, 3L),
             )
         }
+        verify(exactly = 1) { cutsceneService.createTutorialUserCutscene(userId) }
     }
 
     @Test
@@ -495,6 +497,7 @@ class MealServiceTest {
 
         assertEquals(completedAt, profile.tutorialCompletedAt)
         verify(exactly = 0) { mailService.createTutorialRewardMail(any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { cutsceneService.createTutorialUserCutscene(any()) }
     }
 
     @Test
@@ -1046,6 +1049,27 @@ class MealServiceTest {
         }
 
         assertEquals("불고기 백반", meal.name)
+    }
+
+    @Test
+    fun `대표 이름을 바꾼 응답의 컷신을 받을 수 있는지는 아직 받지 않은 식사만 true다`() {
+        val meal = Meal(
+            status = MealStatus.COMPLETED,
+            imageKey = imageKey,
+            mealAt = now,
+            userId = userId,
+            analysisVersion = MealAnalysisVersion.V2,
+            isCutsceneEligible = true,
+        )
+        givenLockedMeal(meal)
+        every { mealFoodService.getMealFoods(meal.id) } returns recognizedMealFoods
+        val request = UpdateMealNameRequest(name = "점심 불고기")
+
+        assertTrue(mealService.updateMealNameV2(userId, mealId, request).canClaimCutscene)
+
+        meal.updateCutsceneId(13L)
+
+        assertFalse(mealService.updateMealNameV2(userId, mealId, request).canClaimCutscene)
     }
 
     // updateMealFoodsV2

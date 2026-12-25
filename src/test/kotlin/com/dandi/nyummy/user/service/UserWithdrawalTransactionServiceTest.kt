@@ -56,7 +56,7 @@ class UserWithdrawalTransactionServiceTest {
     )
 
     @Test
-    fun `탈퇴하면 전송 내역을 지운다`() {
+    fun `탈퇴하면 전송 내역과 컷신 도감, 묶음 보상 기록을 지운다`() {
         every { userRepository.findById(userId) } returns Optional.of(User(provider = AuthProvider.EMAIL))
         every { profileRepository.findProfileByUserId(userId) } returns Profile(userId = userId)
         every { refreshTokenRepository.deleteByUserId(any()) } just runs
@@ -67,10 +67,12 @@ class UserWithdrawalTransactionServiceTest {
         userWithdrawalTransactionService.withdrawUser(userId)
 
         verify(exactly = 1) { pushHistoryRepository.deleteByUserId(userId) }
+        verify(exactly = 1) { userCutsceneRepository.deleteByUserId(userId) }
+        verify(exactly = 1) { cutsceneBundleRewardRepository.deleteByUserId(userId) }
     }
 
     @Test
-    fun `이미 탈퇴한 사용자면 거부하고 전송 내역을 지우지 않는다`() {
+    fun `이미 탈퇴한 사용자면 거부하고 전송 내역과 도감 기록을 지우지 않는다`() {
         val user = User(provider = AuthProvider.EMAIL).apply { withdraw(now) }
         every { userRepository.findById(userId) } returns Optional.of(user)
 
@@ -79,6 +81,8 @@ class UserWithdrawalTransactionServiceTest {
         }
 
         verify(exactly = 0) { pushHistoryRepository.deleteByUserId(any()) }
+        verify(exactly = 0) { userCutsceneRepository.deleteByUserId(any()) }
+        verify(exactly = 0) { cutsceneBundleRewardRepository.deleteByUserId(any()) }
     }
 
     private fun assertBusinessException(expected: ErrorCode, block: () -> Unit) {

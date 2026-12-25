@@ -1,6 +1,10 @@
 package com.dandi.nyummy.user.service
 
 import com.dandi.nyummy.auth.enum.AuthProvider
+import com.dandi.nyummy.cutscene.entity.CutsceneBundleReward
+import com.dandi.nyummy.cutscene.entity.UserCutscene
+import com.dandi.nyummy.cutscene.repository.CutsceneBundleRewardRepository
+import com.dandi.nyummy.cutscene.repository.UserCutsceneRepository
 import com.dandi.nyummy.infra.push.dto.PushType
 import com.dandi.nyummy.notification.entity.PushHistory
 import com.dandi.nyummy.notification.enum.PushOutcome
@@ -34,6 +38,8 @@ class UserWithdrawalIntegrationTest @Autowired constructor(
     private val userRepository: UserRepository,
     private val profileRepository: ProfileRepository,
     private val pushHistoryRepository: PushHistoryRepository,
+    private val userCutsceneRepository: UserCutsceneRepository,
+    private val cutsceneBundleRewardRepository: CutsceneBundleRewardRepository,
 ) {
     companion object {
         @Container
@@ -58,6 +64,24 @@ class UserWithdrawalIntegrationTest @Autowired constructor(
         assertTrue(userId !in remainingUserIds)
         assertEquals(1, remainingUserIds.count { it == otherUserId })
         assertTrue(userRepository.findByIdOrNull(userId)!!.isWithdrawn)
+    }
+
+    @Test
+    fun `탈퇴하면 본인 컷신과 묶음 보상 기록만 지워진다`() {
+        val userId = createUser()
+        val otherUserId = createUser()
+        val now = Instant.parse("2026-12-15T03:00:00Z")
+        listOf(userId, otherUserId).forEach {
+            userCutsceneRepository.saveAll(listOf(UserCutscene(it, 1L, now, null), UserCutscene(it, 2L, now, 1L)))
+            cutsceneBundleRewardRepository.save(CutsceneBundleReward(it, "EVERYDAY", 100, now))
+        }
+
+        userWithdrawalTransactionService.withdrawUser(userId)
+
+        assertTrue(userCutsceneRepository.findAllByUserId(userId).isEmpty())
+        assertTrue(cutsceneBundleRewardRepository.findAllByUserId(userId).isEmpty())
+        assertEquals(2, userCutsceneRepository.findAllByUserId(otherUserId).size)
+        assertEquals(1, cutsceneBundleRewardRepository.findAllByUserId(otherUserId).size)
     }
 
     private fun createUser(): Long {
