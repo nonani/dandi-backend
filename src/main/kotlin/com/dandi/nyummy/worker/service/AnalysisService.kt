@@ -86,7 +86,7 @@ class AnalysisService(
         // 이 태그가 덮인다. 그러면 작업 종류가 모두 서비스 이름 하나로 보여 종류별로 나눌 수 없다.
         private const val JOB_CATEGORY_TAG = "job.category"
 
-        // 종류가 없는 작업(v1 분석)의 job.category 태그 값
+        // 종류가 없는 작업(V1 분석)의 job.category 태그 값
         private const val V1_JOB = "v1"
 
         // 분류된 실패가 아닌 예외의 category 태그 값
@@ -96,7 +96,7 @@ class AnalysisService(
     /**
      * Worker가 lease로 가져간 작업 한 건을 작업 종류에 맞게 처리하고 결과를 알린다. 실행기 스레드에서 돈다.
      * 인식 작업은 음식을 인식해 음식 줄을 저장하고, 영양 작업은 음식 줄의 영양을 구해 식사를 완료하고,
-     * 종류가 없는 작업은 v1 분석을 한다. 실패를 다루는 규칙은 종류와 상관없이 같다.
+     * 종류가 없는 작업은 V1 분석을 한다. 실패를 다루는 규칙은 종류와 상관없이 같다.
      *
      * Gemini 호출은 트랜잭션 밖에서 하고, 결과는 [MealAnalysisJobTransactionService]의 짧은 트랜잭션으로 남긴다.
      * - 성공하면 COMPLETED로 확정하고 알린다. 인식 작업은 음식 줄을 저장하고 영양 작업으로 넘기며 알리지 않는다.
@@ -129,7 +129,7 @@ class AnalysisService(
         }
     }
 
-    /** 사진 한 장에서 이름·영양·코멘트를 한 번에 구해 COMPLETED로 확정하고 알린다(v1 분석). */
+    /** 사진 한 장에서 이름·영양·코멘트를 한 번에 구해 COMPLETED로 확정하고 알린다(V1 분석). */
     private fun analyzeNutrition(job: MealAnalysisJobResult, analyzedAt: Instant) {
         val analysisResult = nutritionAnalysisClient.analyzeNutrition(job.imageKey, job.language)
         val pushResult = mealAnalysisJobTransactionService.confirmMealAnalysis(job, analysisResult)

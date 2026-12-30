@@ -39,12 +39,12 @@ class Meal(
     @Column(name = "user_id", nullable = false)
     val userId: Long,
 
-    // 어느 분석으로 만든 식사인지. null은 V1이다(v1 API로 만든 식사와 V0.55 전에 만든 식사).
+    // 어느 분석으로 만든 식사인지. null은 V1이다. 지금은 V2만 만들고, V1은 옛 식사 기록 API로 만든 식사다.
     @Enumerated(EnumType.STRING)
     @Column(name = "analysis_version", length = 10)
     val analysisVersion: MealAnalysisVersion? = null,
 
-    // 컷신을 받을 수 있는 식사로 기록했는지. v2 식사를 만들 때만 true다. v1 식사와 V0.66 전에 만든 식사는 false.
+    // 컷신을 받을 수 있는 식사로 기록했는지. V2 식사를 만들 때만 true다. V1 식사와 V0.66 전에 만든 식사는 false.
     @Column(name = "is_cutscene_eligible", nullable = false)
     val isCutsceneEligible: Boolean = false,
 ) {
@@ -79,7 +79,7 @@ class Meal(
     @Column(name = "icon_id")
     var iconId: Long? = null
 
-    // 인식이 판정한 입력 유형. 다시 인식하면 바뀐다. v1 식사와 아직 인식하지 않은 식사는 null.
+    // 인식이 판정한 입력 유형. 다시 인식하면 바뀐다. V1 식사와 아직 인식하지 않은 식사는 null.
     @Enumerated(EnumType.STRING)
     @Column(name = "input_category", length = 30)
     var inputCategory: MealInputCategory? = null
@@ -168,7 +168,7 @@ class Meal(
     }
 
     companion object {
-        /** v2 식사의 대표 이름 최대 길이. AI가 추천하는 이름과 v2 이름 수정에 쓴다. 컬럼은 100자이고 v1은 길이를 검사하지 않는다. */
+        /** 대표 이름 최대 길이. AI가 추천하는 이름과 본문으로 받는 이름 수정에 쓴다. 컬럼은 100자이고 쿼리로 받는 이름 수정은 길이를 검사하지 않는다. */
         const val NAME_MAX_LENGTH = 20
 
         /** 고양이 코멘트 컬럼의 길이 */

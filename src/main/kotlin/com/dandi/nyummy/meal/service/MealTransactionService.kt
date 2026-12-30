@@ -37,10 +37,8 @@ class MealTransactionService(
     private val streakService: StreakService,
 ) {
     /**
-     * 식사와 보상 상자 우편, 영양 분석 작업을 한 트랜잭션으로 저장하고 연속 기록을 갱신한다. 우편·작업 저장이나 연속 기록 갱신이
-     * 실패하면 식사도 남기지 않는다. 연속 기록은 분석 결과와 상관없이 식사를 만든 날을 인정하므로 여기서 갱신한다.
-     *
-     * 영양 분석은 Worker가 작업을 가져가 따로 처리한다. 식사와 작업을 같은 트랜잭션에 저장하므로, 식사만 남고 분석이 빠지는 일이 없다.
+     * 식사와 인식 결과에 딸린 행들, 줄 보상 상자가 있으면 그 우편을 한 트랜잭션으로 저장하고 연속 기록을 갱신한다.
+     * 하나라도 실패하면 식사도 남기지 않는다. 식사와 작업을 같은 트랜잭션에 저장하므로, 식사만 남고 분석이 빠지는 일이 없다.
      *
      * 하루 시도 횟수는 [MealService.createMeal]이 이미지 확정 전에 한 번 거르지만, 그 검사와 저장 사이에
      * 같은 사용자의 요청이 동시에 들어오면 둘 다 통과할 수 있다. 그래서 프로필 행을 잠가 같은 사용자의 기록을
@@ -53,37 +51,6 @@ class MealTransactionService(
      *
      * 잠금보다 먼저 일반 조회를 하면 안 된다. REPEATABLE READ는 트랜잭션의 첫 일반 조회 시점 스냅샷을 계속 보므로,
      * 앞선 요청이 커밋한 식사를 못 보고 옛 횟수로 통과시킨다.
-     *
-     * @param meal 저장할 식사
-     * @param rewardBox 이 식사의 보상으로 뽑은 상자
-     * @param rewardMailExpiresAt 보상 상자 우편의 만료 시각
-     * @param language 식사를 기록한 요청의 앱 언어. 보상 상자 우편의 문구를 이 언어로 저장하고, 분석 작업에 실어 결과를 이 언어로 만든다
-     * @return 저장된 [Meal]
-     * @throws BusinessException [UserErrorCode.PROFILE_NOT_FOUND] 가입 시 만들어져야 할 프로필이 없는 경우
-     * @throws BusinessException [com.dandi.nyummy.exception.errorcode.MealErrorCode.DAILY_COUNT_EXCEEDED] 다시 센 오늘 시도 횟수가 상한인 경우
-     */
-    @Transactional
-    fun createMeal(meal: Meal, rewardBox: RewardBoxResult, rewardMailExpiresAt: Instant, language: Language): Meal {
-        profileRepository.findProfileWithLockByUserId(meal.userId)
-            ?: throw BusinessException(UserErrorCode.PROFILE_NOT_FOUND)
-        mealAttemptService.validateDailyCount(meal.userId)
-
-        mealRepository.save(meal)
-        mealAnalysisJobRepository.save(MealAnalysisJob(mealId = meal.id, language = language))
-        mailService.createMealRewardMail(
-            userId = meal.userId,
-            rewardBoxCategory = rewardBox.category,
-            coinQuantity = rewardBox.coinQuantity,
-            expiresAt = rewardMailExpiresAt,
-            language = language,
-        )
-        streakService.updateStreak(meal.userId)
-        return meal
-    }
-
-    /**
-     * v2 식사와 인식 결과에 딸린 행들, 줄 보상 상자가 있으면 그 우편을 한 트랜잭션으로 저장하고 연속 기록을 갱신한다.
-     * 하루 시도 횟수를 다시 세는 방식과 프로필 행을 잠그는 이유는 [createMeal]과 같다.
      *
      * 인식 결과에 따라 저장하는 것이 다르다.
      * - 음식으로 인식했으면 AI가 처음 낸 목록의 스냅샷과 음식 줄을 저장하고, [nutritionDelay] 뒤부터 가져갈 영양 작업을 만든다.
@@ -104,7 +71,7 @@ class MealTransactionService(
      * @throws BusinessException [com.dandi.nyummy.exception.errorcode.MealErrorCode.DAILY_COUNT_EXCEEDED] 다시 센 오늘 시도 횟수가 상한인 경우
      */
     @Transactional
-    fun createMealV2(
+    fun createMeal(
         meal: Meal,
         outcome: MealRecognitionOutcome,
         rewardBox: RewardBoxResult?,

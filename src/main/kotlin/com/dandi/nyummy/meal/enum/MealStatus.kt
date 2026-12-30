@@ -2,10 +2,10 @@ package com.dandi.nyummy.meal.enum
 
 enum class MealStatus {
 
-    // v2 식사만 거친다. 식사 기록 요청 안에서 인식을 끝내지 못해 Worker의 인식 작업을 기다린다. 인식이 끝나면 CONFIRMING이 된다.
+    // V2 식사만 거친다. 식사 기록 요청 안에서 인식을 끝내지 못해 Worker의 인식 작업을 기다린다. 인식이 끝나면 CONFIRMING이 된다.
     RECOGNIZING,
 
-    // v2 식사만 거친다. 인식이 끝나 음식 목록이 있고, 사용자가 목록을 확인해 보내기를 기다린다. 조금 뒤부터 가져갈 영양 작업이 있다.
+    // V2 식사만 거친다. 인식이 끝나 음식 목록이 있고, 사용자가 목록을 확인해 보내기를 기다린다. 조금 뒤부터 가져갈 영양 작업이 있다.
     // 사용자가 목록을 보내면 WAITING이 되고, 보내지 않으면 그 작업을 Worker가 가져가 ANALYZING이 된다.
     CONFIRMING,
     WAITING,

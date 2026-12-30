@@ -86,99 +86,6 @@ class MealTransactionServiceTest {
 
     // createMeal
 
-    @Test
-    fun `프로필을 잠근 뒤 횟수를 세고 식사와 상자 우편을 저장하고 연속 기록을 갱신한다`() {
-        mealTransactionService.createMeal(meal, rewardBox, rewardMailExpiresAt, Language.KO)
-
-        verifyOrder {
-            profileRepository.findProfileWithLockByUserId(userId)
-            mealAttemptService.validateDailyCount(userId)
-            mealRepository.save(meal)
-            mailService.createMealRewardMail(
-                userId,
-                RewardBoxCategory.GOLD,
-                412,
-                rewardMailExpiresAt,
-                Language.KO,
-            )
-            streakService.updateStreak(userId)
-        }
-    }
-
-    @Test
-    fun `보상 상자 우편은 식사를 기록한 요청의 언어로 만든다`() {
-        mealTransactionService.createMeal(meal, rewardBox, rewardMailExpiresAt, Language.EN)
-
-        verify(exactly = 1) {
-            mailService.createMealRewardMail(
-                userId,
-                RewardBoxCategory.GOLD,
-                412,
-                rewardMailExpiresAt,
-                Language.EN,
-            )
-        }
-    }
-
-    @Test
-    fun `식사를 저장한 뒤 그 식사의 분석 작업을 같은 트랜잭션에 저장한다`() {
-        mealTransactionService.createMeal(meal, rewardBox, rewardMailExpiresAt, Language.JA)
-
-        verifyOrder {
-            mealRepository.save(meal)
-            mealAnalysisJobRepository.save(match { it.mealId == meal.id && it.language == Language.JA })
-        }
-    }
-
-    @Test
-    fun `다시 센 횟수가 상한이면 식사와 우편을 저장하지 않고 연속 기록도 갱신하지 않는다`() {
-        every { mealAttemptService.validateDailyCount(userId) } throws
-            BusinessException(MealErrorCode.DAILY_COUNT_EXCEEDED)
-
-        assertBusinessException(MealErrorCode.DAILY_COUNT_EXCEEDED) {
-            mealTransactionService.createMeal(meal, rewardBox, rewardMailExpiresAt, Language.KO)
-        }
-        verify(exactly = 0) { mealRepository.save(any()) }
-        verify(exactly = 0) { mealAnalysisJobRepository.save(any()) }
-        verify(exactly = 0) { mailService.createMealRewardMail(any(), any(), any(), any(), any()) }
-        verify(exactly = 0) { streakService.updateStreak(any()) }
-    }
-
-    @Test
-    fun `프로필이 없으면 PROFILE_NOT_FOUND이고 횟수를 세거나 저장하지 않는다`() {
-        every { profileRepository.findProfileWithLockByUserId(userId) } returns null
-
-        assertBusinessException(UserErrorCode.PROFILE_NOT_FOUND) {
-            mealTransactionService.createMeal(meal, rewardBox, rewardMailExpiresAt, Language.KO)
-        }
-        verify(exactly = 0) { mealAttemptService.validateDailyCount(any()) }
-        verify(exactly = 0) { mealRepository.save(any()) }
-        verify(exactly = 0) { mealAnalysisJobRepository.save(any()) }
-    }
-
-    @Test
-    fun `우편 저장이 실패하면 예외를 그대로 던진다`() {
-        // 예외가 밖으로 나가야 @Transactional이 먼저 저장한 식사까지 롤백한다.
-        every { mailService.createMealRewardMail(any(), any(), any(), any(), any()) } throws
-            DataAccessResourceFailureException("mail insert failed")
-
-        assertFailsWith<DataAccessResourceFailureException> {
-            mealTransactionService.createMeal(meal, rewardBox, rewardMailExpiresAt, Language.KO)
-        }
-    }
-
-    @Test
-    fun `연속 기록 갱신이 실패하면 예외를 그대로 던진다`() {
-        // 예외가 밖으로 나가야 @Transactional이 먼저 저장한 식사와 우편까지 롤백한다.
-        every { streakService.updateStreak(userId) } throws DataAccessResourceFailureException("streak insert failed")
-
-        assertFailsWith<DataAccessResourceFailureException> {
-            mealTransactionService.createMeal(meal, rewardBox, rewardMailExpiresAt, Language.KO)
-        }
-    }
-
-    // createMealV2
-
     private val nutritionDelay = Duration.ofMinutes(5)
     private val recognition = MealRecognitionResult(
         inputCategory = MealInputCategory.FOOD_PHOTO,
@@ -191,11 +98,11 @@ class MealTransactionServiceTest {
         promptVersion = "v1",
     )
 
-    private fun createMealV2(
+    private fun createMeal(
         outcome: MealRecognitionOutcome,
         language: Language = Language.KO,
         rewardBox: RewardBoxResult? = this.rewardBox,
-    ) = mealTransactionService.createMealV2(meal, outcome, rewardBox, rewardMailExpiresAt, nutritionDelay, language)
+    ) = mealTransactionService.createMeal(meal, outcome, rewardBox, rewardMailExpiresAt, nutritionDelay, language)
 
     @Test
     fun `음식으로 인식했으면 요청 안에서 인식한 것으로 음식 줄을 저장하고 저장한 줄을 돌려준다`() {
@@ -212,7 +119,7 @@ class MealTransactionServiceTest {
             mealFoodService.createMealFoods(meal.id, recognition, MealRecognitionCategory.SYNC)
         } returns savedMealFoods
 
-        val mealFoods = createMealV2(MealRecognitionOutcome.Recognized(recognition))
+        val mealFoods = createMeal(MealRecognitionOutcome.Recognized(recognition))
 
         assertEquals(savedMealFoods, mealFoods)
         verify(exactly = 1) { mealFoodService.createMealFoods(meal.id, recognition, MealRecognitionCategory.SYNC) }
@@ -223,7 +130,7 @@ class MealTransactionServiceTest {
         val job = slot<MealAnalysisJob>()
         every { mealAnalysisJobRepository.save(capture(job)) } answers { firstArg() }
 
-        createMealV2(MealRecognitionOutcome.Recognized(recognition), Language.JA)
+        createMeal(MealRecognitionOutcome.Recognized(recognition), Language.JA)
 
         assertEquals(MealAnalysisJobCategory.NUTRITION, job.captured.category)
         assertEquals(Language.JA, job.captured.language)
@@ -232,7 +139,7 @@ class MealTransactionServiceTest {
 
     @Test
     fun `음식이 아니면 식사만 남기고 작업도 음식 줄도 만들지 않는다`() {
-        val mealFoods = createMealV2(MealRecognitionOutcome.NotFood)
+        val mealFoods = createMeal(MealRecognitionOutcome.NotFood)
 
         assertTrue(mealFoods.isEmpty())
         verify(exactly = 1) { mealRepository.save(meal) }
@@ -245,7 +152,7 @@ class MealTransactionServiceTest {
         val job = slot<MealAnalysisJob>()
         every { mealAnalysisJobRepository.save(capture(job)) } answers { firstArg() }
 
-        val mealFoods = createMealV2(MealRecognitionOutcome.Deferred(MealRecognitionDeferralCategory.TIMEOUT))
+        val mealFoods = createMeal(MealRecognitionOutcome.Deferred(MealRecognitionDeferralCategory.TIMEOUT))
 
         assertTrue(mealFoods.isEmpty())
         assertEquals(MealAnalysisJobCategory.RECOGNITION, job.captured.category)
@@ -255,7 +162,7 @@ class MealTransactionServiceTest {
 
     @Test
     fun `받은 보상 상자가 있으면 그 상자의 우편을 요청의 언어로 만든다`() {
-        createMealV2(MealRecognitionOutcome.Recognized(recognition), Language.EN)
+        createMeal(MealRecognitionOutcome.Recognized(recognition), Language.EN)
 
         verify(exactly = 1) {
             mailService.createMealRewardMail(userId, RewardBoxCategory.GOLD, 412, rewardMailExpiresAt, Language.EN)
@@ -269,7 +176,7 @@ class MealTransactionServiceTest {
             MealRecognitionOutcome.Deferred(MealRecognitionDeferralCategory.SATURATED),
         )
 
-        outcomes.forEach { createMealV2(it, rewardBox = null) }
+        outcomes.forEach { createMeal(it, rewardBox = null) }
 
         verify(exactly = 2) { mealRepository.save(meal) }
         verify(exactly = 0) { mailService.createMealRewardMail(any(), any(), any(), any(), any()) }
@@ -277,24 +184,72 @@ class MealTransactionServiceTest {
 
     @Test
     fun `보상 상자를 주지 않는 식사도 연속 기록은 갱신한다`() {
-        createMealV2(MealRecognitionOutcome.Recognized(recognition))
-        createMealV2(MealRecognitionOutcome.NotFood, rewardBox = null)
-        createMealV2(MealRecognitionOutcome.Deferred(MealRecognitionDeferralCategory.SATURATED), rewardBox = null)
+        createMeal(MealRecognitionOutcome.Recognized(recognition))
+        createMeal(MealRecognitionOutcome.NotFood, rewardBox = null)
+        createMeal(MealRecognitionOutcome.Deferred(MealRecognitionDeferralCategory.SATURATED), rewardBox = null)
 
         verify(exactly = 3) { streakService.updateStreak(userId) }
     }
 
     @Test
-    fun `v2도 다시 센 횟수가 상한이면 아무것도 저장하지 않는다`() {
+    fun `다시 센 횟수가 상한이면 아무것도 저장하지 않는다`() {
         every { mealAttemptService.validateDailyCount(userId) } throws
             BusinessException(MealErrorCode.DAILY_COUNT_EXCEEDED)
 
         assertBusinessException(MealErrorCode.DAILY_COUNT_EXCEEDED) {
-            createMealV2(MealRecognitionOutcome.Recognized(recognition))
+            createMeal(MealRecognitionOutcome.Recognized(recognition))
         }
         verify(exactly = 0) { mealRepository.save(any()) }
         verify(exactly = 0) { mealFoodService.createMealFoods(any(), any(), any()) }
         verify(exactly = 0) { mealAnalysisJobRepository.save(any()) }
         verify(exactly = 0) { mailService.createMealRewardMail(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { streakService.updateStreak(any()) }
+    }
+
+    @Test
+    fun `프로필을 잠근 뒤 횟수를 세고 식사와 작업과 상자 우편을 저장하고 연속 기록을 갱신한다`() {
+        createMeal(MealRecognitionOutcome.Recognized(recognition))
+
+        verifyOrder {
+            profileRepository.findProfileWithLockByUserId(userId)
+            mealAttemptService.validateDailyCount(userId)
+            mealRepository.save(meal)
+            mealAnalysisJobRepository.save(match { it.mealId == meal.id })
+            mailService.createMealRewardMail(userId, RewardBoxCategory.GOLD, 412, rewardMailExpiresAt, Language.KO)
+            streakService.updateStreak(userId)
+        }
+    }
+
+    @Test
+    fun `프로필이 없으면 PROFILE_NOT_FOUND이고 횟수를 세거나 저장하지 않는다`() {
+        every { profileRepository.findProfileWithLockByUserId(userId) } returns null
+
+        assertBusinessException(UserErrorCode.PROFILE_NOT_FOUND) {
+            createMeal(MealRecognitionOutcome.Recognized(recognition))
+        }
+        verify(exactly = 0) { mealAttemptService.validateDailyCount(any()) }
+        verify(exactly = 0) { mealRepository.save(any()) }
+        verify(exactly = 0) { mealAnalysisJobRepository.save(any()) }
+    }
+
+    @Test
+    fun `우편 저장이 실패하면 예외를 그대로 던진다`() {
+        // 예외가 밖으로 나가야 @Transactional이 먼저 저장한 식사까지 롤백한다.
+        every { mailService.createMealRewardMail(any(), any(), any(), any(), any()) } throws
+            DataAccessResourceFailureException("mail insert failed")
+
+        assertFailsWith<DataAccessResourceFailureException> {
+            createMeal(MealRecognitionOutcome.Recognized(recognition))
+        }
+    }
+
+    @Test
+    fun `연속 기록 갱신이 실패하면 예외를 그대로 던진다`() {
+        // 예외가 밖으로 나가야 @Transactional이 먼저 저장한 식사와 우편까지 롤백한다.
+        every { streakService.updateStreak(userId) } throws DataAccessResourceFailureException("streak insert failed")
+
+        assertFailsWith<DataAccessResourceFailureException> {
+            createMeal(MealRecognitionOutcome.Recognized(recognition))
+        }
     }
 }

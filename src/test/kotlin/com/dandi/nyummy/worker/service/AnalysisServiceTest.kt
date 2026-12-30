@@ -523,7 +523,7 @@ class AnalysisServiceTest {
                 rewardMailExpiresAt = any(),
             )
         }
-        // 인식 작업은 v1 분석을 부르지 않는다.
+        // 인식 작업은 V1 분석을 부르지 않는다.
         verify(exactly = 0) { nutritionAnalysisClient.analyzeNutrition(any(), any()) }
         verify(exactly = 0) { mealAnalysisJobTransactionService.confirmMealAnalysis(any(), any()) }
     }
@@ -665,7 +665,7 @@ class AnalysisServiceTest {
     }
 
     @Test
-    fun `종류가 없는 작업은 인식하지 않고 v1 분석을 한다`() {
+    fun `종류가 없는 작업은 인식하지 않고 V1 분석을 한다`() {
         givenAnalysisSuccess(retryableJob)
 
         analysisService.analyzeMealAnalysisJob(retryableJob)

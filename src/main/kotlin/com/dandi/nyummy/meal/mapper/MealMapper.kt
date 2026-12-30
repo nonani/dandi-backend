@@ -4,15 +4,12 @@ import com.dandi.nyummy.mail.enum.RewardBoxCategory
 import com.dandi.nyummy.meal.calculator.calculateMealFoodNutrition
 import com.dandi.nyummy.meal.dto.CreateMealRequest
 import com.dandi.nyummy.meal.dto.CreateMealResponse
-import com.dandi.nyummy.meal.dto.CreateMealV2Response
 import com.dandi.nyummy.meal.dto.DailyMealResponse
-import com.dandi.nyummy.meal.dto.DailyMealV2Response
 import com.dandi.nyummy.meal.dto.MealFoodNutritionRequest
 import com.dandi.nyummy.meal.dto.MealFoodResponse
 import com.dandi.nyummy.meal.dto.MealRecognitionOutcome
 import com.dandi.nyummy.meal.dto.MealResponse
 import com.dandi.nyummy.meal.dto.MealStatusResponse
-import com.dandi.nyummy.meal.dto.MealV2Response
 import com.dandi.nyummy.meal.dto.Nutrition
 import com.dandi.nyummy.meal.dto.UpdateMealNutritionRequest
 import com.dandi.nyummy.meal.entity.Meal
@@ -23,15 +20,8 @@ import com.dandi.nyummy.meal.enum.MealStatus
 import java.time.Instant
 
 // DTO -> Entity 변환 확장 함수
-fun CreateMealRequest.toEntity(userId: Long, mealAt: Instant, imageKey: String) = Meal(
-    status = MealStatus.WAITING,
-    imageKey = imageKey,
-    mealAt = mealAt,
-    userId = userId,
-)
-
 /**
- * v2 식사. 상태·대표 이름·입력 유형을 식사 기록 요청 안에서 음식 인식을 시도한 결과에 맞춘다.
+ * V2 식사. 상태·대표 이름·입력 유형을 식사 기록 요청 안에서 음식 인식을 시도한 결과에 맞춘다.
  * - 음식으로 인식했으면 사용자의 확인을 기다리는 CONFIRMING이고, AI가 추천한 대표 이름과 입력 유형을 채운다.
  * - 음식이 아니면 FAILED다.
  * - 요청 안에서 인식을 끝내지 못했으면 Worker의 인식을 기다리는 RECOGNIZING이고, 이름과 입력 유형은 인식한 뒤에 채운다.
@@ -92,27 +82,20 @@ fun Meal.toMealStatusResponse() = MealStatusResponse(
     status = this.status,
 )
 
-fun Meal.toCreateMealResponse(rewardBoxCategory: RewardBoxCategory) = CreateMealResponse(
-    id = this.id,
-    status = this.status,
-    rewardBoxCategory = rewardBoxCategory,
-)
-
 /**
- * v2 식사 기록 응답. 대표 이름과 음식 줄은 음식으로 인식한 식사에만 있다.
+ * 식사 기록 응답. 대표 이름과 음식 줄은 음식으로 인식한 식사에만 있다.
  * 아직 인식하지 못한 식사(RECOGNIZING)는 이름이 null이고, 음식이 아닌 식사는 빈 문자열이다.
  *
  * @param rewardBoxCategory 이 기록으로 준 보상 상자의 등급. 주지 않았으면 null
  * @param mealFoods 저장한 음식 줄(순서대로). 음식으로 인식하지 못했으면 빈 목록
  */
-fun Meal.toCreateMealV2Response(rewardBoxCategory: RewardBoxCategory?, mealFoods: List<MealFood>) =
-    CreateMealV2Response(
-        id = this.id,
-        status = this.status,
-        rewardBoxCategory = rewardBoxCategory,
-        name = this.name.takeIf { this.status != MealStatus.RECOGNIZING },
-        foods = mealFoods.takeIf { it.isNotEmpty() }?.map { it.toMealFoodResponse() },
-    )
+fun Meal.toCreateMealResponse(rewardBoxCategory: RewardBoxCategory?, mealFoods: List<MealFood>) = CreateMealResponse(
+    id = this.id,
+    status = this.status,
+    rewardBoxCategory = rewardBoxCategory,
+    name = this.name.takeIf { this.status != MealStatus.RECOGNIZING },
+    foods = mealFoods.takeIf { it.isNotEmpty() }?.map { it.toMealFoodResponse() },
+)
 
 /** 음식 한 줄. 줄 영양은 1인분 × 인분이고, 1인분 값을 아직 구하지 않은 줄은 null이다. */
 fun MealFood.toMealFoodResponse() = MealFoodResponse(
@@ -124,21 +107,8 @@ fun MealFood.toMealFoodResponse() = MealFoodResponse(
     iconId = this.iconId,
 )
 
+/** 하루 목록의 식사 한 끼. 분석 버전이 비어 있는 식사는 V1이다. */
 fun Meal.toDailyMealResponse() = DailyMealResponse(
-    mealId = this.id,
-    name = this.name,
-    mealAt = this.mealAt,
-    calory = this.calory ?: 0,
-    carbs = this.carbs ?: 0,
-    protein = this.protein ?: 0,
-    fat = this.fat ?: 0,
-    status = this.status,
-    // 영양 값은 0으로 채우지만 iconId는 0이 가리킬 아이콘이 없으므로 null 그대로 내려준다.
-    iconId = this.iconId,
-)
-
-/** v2 하루 목록의 식사 한 끼. 분석 버전이 비어 있는 식사는 V1이다. */
-fun Meal.toDailyMealV2Response() = DailyMealV2Response(
     mealId = this.id,
     analysisVersion = this.analysisVersion ?: MealAnalysisVersion.V1,
     name = this.name,
@@ -152,34 +122,21 @@ fun Meal.toDailyMealV2Response() = DailyMealV2Response(
 )
 
 /**
- * v2 식사 단건 응답. 분석 버전이 비어 있는 식사는 V1이다.
+ * 식사 단건 응답. 분석 버전이 비어 있는 식사는 V1이다.
  *
  * @param mealFoods 식사의 음식 줄(순서대로). 음식 줄이 없으면(V1 식사, 인식 중, 음식 아님) 응답의 foods는 null이다
  */
-fun Meal.toMealV2Response(imageUrl: String, canCreateAnalysisFeedback: Boolean, mealFoods: List<MealFood>) =
-    MealV2Response(
-        mealId = this.id,
-        analysisVersion = this.analysisVersion ?: MealAnalysisVersion.V1,
-        name = this.name,
-        mealAt = this.mealAt,
-        status = this.status,
-        nutrition = this.toNutrition(),
-        imageUrl = imageUrl,
-        canCreateAnalysisFeedback = canCreateAnalysisFeedback,
-        catComment = this.catComment,
-        iconId = this.iconId,
-        foods = mealFoods.takeIf { it.isNotEmpty() }?.map { it.toMealFoodResponse() },
-        canClaimCutscene = this.canClaimCutscene,
-    )
-
-fun Meal.toMealResponse(imageUrl: String, canCreateAnalysisFeedback: Boolean) = MealResponse(
+fun Meal.toMealResponse(imageUrl: String, canCreateAnalysisFeedback: Boolean, mealFoods: List<MealFood>) = MealResponse(
     mealId = this.id,
+    analysisVersion = this.analysisVersion ?: MealAnalysisVersion.V1,
     name = this.name,
     mealAt = this.mealAt,
     status = this.status,
     nutrition = this.toNutrition(),
     imageUrl = imageUrl,
+    canCreateAnalysisFeedback = canCreateAnalysisFeedback,
     catComment = this.catComment,
     iconId = this.iconId,
-    canCreateAnalysisFeedback = canCreateAnalysisFeedback,
+    foods = mealFoods.takeIf { it.isNotEmpty() }?.map { it.toMealFoodResponse() },
+    canClaimCutscene = this.canClaimCutscene,
 )

@@ -18,10 +18,10 @@ import java.time.Duration
 import kotlin.io.encoding.Base64
 
 /**
- * Gemini generateContent 호출 한 번. 식사 인식 v2의 클라이언트(음식 인식·1인분 조회·고양이 코멘트)가 함께 쓴다.
+ * Gemini generateContent 호출 한 번. 식사 인식의 클라이언트(음식 인식·1인분 조회·고양이 코멘트)가 함께 쓴다.
  *
  * 결과는 응답 스키마에 맞춘 JSON 문자열로 받고, Gemini의 오류(HTTP 상태·응답 형식)는 [AnalysisFailureCategory]로 번역한다.
- * v1 분석과 리포트 클라이언트는 같은 호출을 각자 갖고 있다.
+ * V1 분석과 리포트 클라이언트는 같은 호출을 각자 갖고 있다.
  */
 @Component
 class GeminiClient(
@@ -32,7 +32,7 @@ class GeminiClient(
 ) {
 
     companion object {
-        // 식사 인식 v2의 호출은 따로 정하지 않으면 thinking을 가장 낮게 둔다. 응답이 가장 빠르다.
+        // 식사 인식의 호출은 따로 정하지 않으면 thinking을 가장 낮게 둔다. 응답이 가장 빠르다.
         const val MINIMAL_THINKING_LEVEL = "MINIMAL"
 
         // MINIMAL을 받지 않는 모델(gemini-3.8-flash 등)에 쓴다.

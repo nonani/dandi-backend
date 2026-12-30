@@ -57,14 +57,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v2 식사를 고치는 요청이 음식 줄과 작업 행을 실제 DB에서 어떻게 바꾸는지 확인한다.
+ * 식사를 고치는 요청이 음식 줄과 작업 행을 실제 DB에서 어떻게 바꾸는지 확인한다.
  * 식사 하나에 작업은 하나(유니크 제약)라 지우고 새로 만드는 순서와 잠그는 순서가 맞아야 하고,
  * 요청이 겹쳤을 때 데드락이나 유니크 제약 위반이 나지 않는지는 mock으로 볼 수 없다.
  */
 @Testcontainers
 @SpringBootTest
 @ActiveProfiles("test")
-class MealServiceV2IntegrationTest @Autowired constructor(
+class MealServiceIntegrationTest @Autowired constructor(
     private val mealService: MealService,
     private val userRepository: UserRepository,
     private val profileRepository: ProfileRepository,
@@ -199,7 +199,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
         val (meal, mealFoods) = createCompletedMeal("portion-omitted@nyummy.co.kr")
         val (bulgogi, rice) = mealFoods
 
-        val response = mealService.updateMealFoodsV2(
+        val response = mealService.updateMealFoods(
             userId = meal.userId,
             mealId = meal.id,
             request = UpdateMealFoodsRequest(
@@ -228,7 +228,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
         val kimchiIconId = createIconId("update-kimchi")
 
         // 잡곡밥을 맨 위로 올리고 인분을 바꾸고, 불고기는 이름을 바꾸고, 김치를 영양·아이콘과 함께 더한다.
-        mealService.updateMealFoodsV2(
+        mealService.updateMealFoods(
             userId = meal.userId,
             mealId = meal.id,
             request = UpdateMealFoodsRequest(
@@ -286,7 +286,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
         val bulgogi = mealFoods.first()
 
         // 잡곡밥을 지우고 불고기를 2인분으로 바꾼다. 새로 구할 값이 없다.
-        val response = mealService.updateMealFoodsV2(
+        val response = mealService.updateMealFoods(
             userId = meal.userId,
             mealId = meal.id,
             request = UpdateMealFoodsRequest(
@@ -316,7 +316,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
         assertNotNull(delayedJob.availableAt)
 
         val response =
-            mealService.updateMealFoodsV2(meal.userId, meal.id, createSameFoodsRequest(mealFoods), Language.KO)
+            mealService.updateMealFoods(meal.userId, meal.id, createSameFoodsRequest(mealFoods), Language.KO)
 
         assertEquals(MealStatus.WAITING, response.status)
         assertEquals(MealStatus.WAITING, mealRepository.findById(meal.id).orElseThrow().status)
@@ -342,7 +342,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
             )
 
             assertBusinessException(MealErrorCode.MEAL_FOODS_NOT_UPDATABLE) {
-                mealService.updateMealFoodsV2(meal.userId, meal.id, request, Language.KO)
+                mealService.updateMealFoods(meal.userId, meal.id, request, Language.KO)
             }
 
             // 상태를 보기 전에 지운 작업 행도 트랜잭션과 함께 되돌아간다. 계산하던 Worker는 자기 작업을 그대로 끝낼 수 있다.
@@ -361,7 +361,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
             val request = createSameFoodsRequest(mealFoods)
 
             val failures =
-                runConcurrently(2) { mealService.updateMealFoodsV2(meal.userId, meal.id, request, Language.KO) }
+                runConcurrently(2) { mealService.updateMealFoods(meal.userId, meal.id, request, Language.KO) }
 
             // 프로필 행 잠금이 두 요청을 줄 세운다. 먼저 들어온 요청이 식사를 WAITING으로 바꾸므로 뒤 요청은 거절된다.
             assertEquals(1, failures.size, "$round 회 실패: $failures")
@@ -389,7 +389,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
 
             val failures = runConcurrently(requests.size) { index ->
                 val (meal, request) = requests[index]
-                mealService.updateMealFoodsV2(meal.userId, meal.id, request, Language.KO)
+                mealService.updateMealFoods(meal.userId, meal.id, request, Language.KO)
             }
 
             assertTrue(failures.isEmpty(), "$round 회 실패: $failures")
@@ -409,7 +409,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
 
             val failures = runConcurrently(requests.size) { index ->
                 val (meal, _, request) = requests[index]
-                mealService.updateMealFoodsV2(meal.userId, meal.id, request, Language.KO)
+                mealService.updateMealFoods(meal.userId, meal.id, request, Language.KO)
             }
 
             assertTrue(failures.isEmpty(), "$round 회 실패: $failures")
@@ -426,7 +426,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
         val (meal, _) = createConfirmingMeal("delete@nyummy.co.kr")
         assertNotNull(findJob(meal.id))
 
-        mealService.deleteMealV2(meal.userId, meal.id)
+        mealService.deleteMeal(meal.userId, meal.id)
 
         assertNull(findJob(meal.id))
         val savedMeal = mealRepository.findById(meal.id).orElseThrow()
@@ -439,7 +439,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
     fun `작업 행이 없는 식사의 기록을 취소해도 삭제 시각이 남는다`() {
         val (meal, _) = createCompletedMeal("cancel@nyummy.co.kr")
 
-        mealService.cancelMealV2(meal.userId, meal.id)
+        mealService.cancelMeal(meal.userId, meal.id)
 
         assertNotNull(mealRepository.findById(meal.id).orElseThrow().deletedAt)
         assertNull(findJob(meal.id))
@@ -473,7 +473,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
         mealFoodService.createMealFoods(meal.id, recognition, MealRecognitionCategory.SYNC)
         val mealSnapshotId = mealSnapshotRepository.findByMealId(meal.id)!!.id
 
-        val response = mealService.retryNutritionAnalysisV2(userId, meal.id, Language.JA)
+        val response = mealService.retryNutritionAnalysis(userId, meal.id, Language.JA)
 
         assertEquals(MealStatus.RECOGNIZING, response.status)
         assertTrue(mealFoodRepository.findAllByMealIdOrderByDisplayOrderAsc(meal.id).isEmpty())
@@ -506,20 +506,20 @@ class MealServiceV2IntegrationTest @Autowired constructor(
             ),
         )
 
-        val failures = runConcurrently(2) { mealService.retryNutritionAnalysisV2(userId, meal.id, Language.KO) }
+        val failures = runConcurrently(2) { mealService.retryNutritionAnalysis(userId, meal.id, Language.KO) }
 
         assertEquals(1, failures.size, "실패: $failures")
         assertEquals(MealErrorCode.ANALYSIS_NOT_RETRYABLE, (failures.single() as BusinessException).errorCode)
         assertEquals(1, mealAnalysisJobRepository.findAll().count { it.mealId == meal.id })
     }
 
-    // 음식 줄 개별 수정 (updateMealFoodV2)
+    // 음식 줄 개별 수정 (updateMealFood)
 
     @Test
     fun `완료된 식사의 한 줄 인분을 고치면 작업 없이 그 자리에서 합계를 다시 계산해 COMPLETED로 남는다`() {
         val (meal, mealFoods) = createCompletedMeal("patch-portion@nyummy.co.kr")
 
-        mealService.updateMealFoodV2(
+        mealService.updateMealFood(
             meal.userId,
             meal.id,
             mealFoods[0].id,
@@ -547,7 +547,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
     fun `완료된 식사의 한 줄 이름을 고치면 그 줄의 1인분과 아이콘이 비고 바로 가져갈 영양 작업이 생기며 식사는 값 없는 WAITING이 된다`() {
         val (meal, mealFoods) = createCompletedMeal("patch-name@nyummy.co.kr")
 
-        mealService.updateMealFoodV2(
+        mealService.updateMealFood(
             meal.userId,
             meal.id,
             mealFoods[1].id,
@@ -579,7 +579,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
         val (meal, mealFoods) = createCompletedMeal("patch-twice@nyummy.co.kr")
 
         val failures = runConcurrently(2) { index ->
-            mealService.updateMealFoodV2(
+            mealService.updateMealFood(
                 meal.userId,
                 meal.id,
                 mealFoods[index].id,
@@ -603,7 +603,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
         val delayedJob = assertNotNull(findJob(meal.id))
 
         assertBusinessException(MealErrorCode.MEAL_FOODS_NOT_UPDATABLE) {
-            mealService.updateMealFoodV2(
+            mealService.updateMealFood(
                 meal.userId,
                 meal.id,
                 mealFoods[0].id,
@@ -620,13 +620,13 @@ class MealServiceV2IntegrationTest @Autowired constructor(
         assertEquals("불고기", mealFoodRepository.findAllByMealIdOrderByDisplayOrderAsc(meal.id)[0].name)
     }
 
-    // 음식 줄 삭제 (deleteMealFoodV2)
+    // 음식 줄 삭제 (deleteMealFood)
 
     @Test
     fun `완료된 식사의 맨 위 줄을 지우면 남은 줄이 대표 음식이 되고 합계와 식사 아이콘이 그 자리에서 바뀐다`() {
         val (meal, mealFoods) = createCompletedMeal("delete-food@nyummy.co.kr")
 
-        mealService.deleteMealFoodV2(meal.userId, meal.id, mealFoods[0].id, Language.KO)
+        mealService.deleteMealFood(meal.userId, meal.id, mealFoods[0].id, Language.KO)
 
         val savedMealFoods = mealFoodRepository.findAllByMealIdOrderByDisplayOrderAsc(meal.id)
         assertEquals(listOf("잡곡밥"), savedMealFoods.map { it.name })
@@ -647,10 +647,10 @@ class MealServiceV2IntegrationTest @Autowired constructor(
     @Test
     fun `하나 남은 줄을 지우려 하면 거절하고 줄과 식사의 합계는 그대로다`() {
         val (meal, mealFoods) = createCompletedMeal("delete-last-food@nyummy.co.kr")
-        mealService.deleteMealFoodV2(meal.userId, meal.id, mealFoods[0].id, Language.KO)
+        mealService.deleteMealFood(meal.userId, meal.id, mealFoods[0].id, Language.KO)
 
         assertBusinessException(MealErrorCode.LAST_MEAL_FOOD_NOT_DELETABLE) {
-            mealService.deleteMealFoodV2(meal.userId, meal.id, mealFoods[1].id, Language.KO)
+            mealService.deleteMealFood(meal.userId, meal.id, mealFoods[1].id, Language.KO)
         }
 
         assertEquals(listOf("잡곡밥"), mealFoodRepository.findAllByMealIdOrderByDisplayOrderAsc(meal.id).map { it.name })
@@ -665,7 +665,7 @@ class MealServiceV2IntegrationTest @Autowired constructor(
         val delayedJob = assertNotNull(findJob(meal.id))
 
         assertBusinessException(MealErrorCode.MEAL_FOODS_NOT_UPDATABLE) {
-            mealService.deleteMealFoodV2(meal.userId, meal.id, mealFoods[0].id, Language.KO)
+            mealService.deleteMealFood(meal.userId, meal.id, mealFoods[0].id, Language.KO)
         }
 
         assertEquals(delayedJob.id, findJob(meal.id)?.id)

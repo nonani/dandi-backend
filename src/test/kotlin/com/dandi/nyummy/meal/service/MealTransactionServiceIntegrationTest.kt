@@ -43,13 +43,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v2 식사 기록이 새 테이블(스냅샷·음식 줄)과 작업에 실제로 어떻게 남는지 실제 DB로 확인한다.
+ * 식사 기록이 새 테이블(스냅샷·음식 줄)과 작업에 실제로 어떻게 남는지 실제 DB로 확인한다.
  * 영양 작업을 미루는 것은 DB 시계로 하는 쿼리라 mock으로는 볼 수 없다.
  */
 @Testcontainers
 @SpringBootTest
 @ActiveProfiles("test")
-class MealTransactionServiceV2IntegrationTest @Autowired constructor(
+class MealTransactionServiceIntegrationTest @Autowired constructor(
     private val mealTransactionService: MealTransactionService,
     private val userRepository: UserRepository,
     private val profileRepository: ProfileRepository,
@@ -86,7 +86,7 @@ class MealTransactionServiceV2IntegrationTest @Autowired constructor(
 
     private val rewardBox = RewardBoxResult(RewardBoxCategory.GOLD, 412)
 
-    private fun createMealV2(
+    private fun createMeal(
         email: String,
         status: MealStatus,
         outcome: MealRecognitionOutcome,
@@ -103,7 +103,7 @@ class MealTransactionServiceV2IntegrationTest @Autowired constructor(
             analysisVersion = MealAnalysisVersion.V2,
         )
 
-        mealTransactionService.createMealV2(
+        mealTransactionService.createMeal(
             meal = meal,
             outcome = outcome,
             rewardBox = rewardBox,
@@ -118,7 +118,7 @@ class MealTransactionServiceV2IntegrationTest @Autowired constructor(
     @Test
     fun `음식으로 인식한 식사는 스냅샷과 음식 줄이 남고 영양 작업은 지연 시간 뒤에야 가져갈 수 있다`() {
         val meal =
-            createMealV2(
+            createMeal(
                 "recognized@nyummy.co.kr",
                 MealStatus.CONFIRMING,
                 MealRecognitionOutcome.Recognized(recognition),
@@ -161,7 +161,7 @@ class MealTransactionServiceV2IntegrationTest @Autowired constructor(
 
     @Test
     fun `요청 안에서 인식을 끝내지 못한 식사는 바로 가져갈 인식 작업만 남는다`() {
-        val meal = createMealV2(
+        val meal = createMeal(
             "deferred@nyummy.co.kr",
             MealStatus.RECOGNIZING,
             MealRecognitionOutcome.Deferred(MealRecognitionDeferralCategory.TIMEOUT),
@@ -182,7 +182,7 @@ class MealTransactionServiceV2IntegrationTest @Autowired constructor(
 
     @Test
     fun `음식이 아닌 식사는 식사만 남고 작업도 보상 상자 우편도 없다`() {
-        val meal = createMealV2(
+        val meal = createMeal(
             "not-food@nyummy.co.kr",
             MealStatus.FAILED,
             MealRecognitionOutcome.NotFood,
@@ -198,7 +198,7 @@ class MealTransactionServiceV2IntegrationTest @Autowired constructor(
     @Test
     fun `식사 행을 지우면 스냅샷과 음식 줄과 작업이 함께 지워진다`() {
         val meal =
-            createMealV2("cascade@nyummy.co.kr", MealStatus.CONFIRMING, MealRecognitionOutcome.Recognized(recognition))
+            createMeal("cascade@nyummy.co.kr", MealStatus.CONFIRMING, MealRecognitionOutcome.Recognized(recognition))
 
         mealRepository.deleteById(meal.id)
 

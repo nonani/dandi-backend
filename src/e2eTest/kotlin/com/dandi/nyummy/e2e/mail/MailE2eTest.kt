@@ -54,9 +54,12 @@ class MailE2eTest {
         var mailId: Long? = null
 
         try {
-            // 기록 보상 상자는 식사와 같은 트랜잭션에서 만들어지므로 가장 최근 우편이다.
-            // 생성 응답에 우편 id가 없어 등급 번호로 같은 상자인지 확인한다.
-            mailId = Given {
+            // 보상 상자는 음식으로 인식한 식사에만 생긴다. 응답 기한 안에 인식하지 못했으면 Worker가 인식할 때 생기므로 기다린다.
+            assertEquals("CONFIRMING", waitForRecognition(meal.id), "음식 인식이 끝나지 않았거나 실패했습니다(mealId=${meal.id})")
+
+            // 상자는 인식 결과와 같은 트랜잭션에서 만들어지므로 가장 최근 우편이다.
+            // 응답에 우편 id가 없어, 응답이 등급을 알려 줬으면 등급 번호로 같은 상자인지 확인한다.
+            val mail = Given {
                 spec(ownerSpec)
                 queryParam("size", 1)
             } When {
@@ -64,14 +67,17 @@ class MailE2eTest {
             } Then {
                 statusCode(200)
                 body("mails[0].category", equalTo("REWARD_BOX"))
-                body("mails[0].imageId", equalTo(REWARD_BOX_IDS.getValue(meal.rewardBoxCategory)))
+                body("mails[0].imageId", oneOf(1, 2, 3))
+                meal.rewardBoxCategory?.let { body("mails[0].imageId", equalTo(REWARD_BOX_IDS.getValue(it))) }
                 body("mails[0].isClaimed", equalTo(false))
                 // 번역문은 바뀔 수 있어 한국어가 아닌지만 본다
                 body("mails[0].title", not(oneOf("브론즈 상자", "실버 상자", "골드 상자")))
                 body("mails[0].content", not(equalTo("식사 기록 보상")))
             } Extract {
-                jsonPath().getLong("mails[0].mailId")
+                jsonPath()
             }
+            mailId = mail.getLong("mails[0].mailId")
+            val rewardBoxImageId = mail.getInt("mails[0].imageId")
             // 안 받은 상자가 있으니 홈 우편함 배지가 켜진다. 다른 우편이 있어도 결과는 같다.
             // 꺼지는 경우는 받은 뒤에도 고정 계정에 다른 안 받은 우편이 남아 있을 수 있어 단위 테스트(HomeServiceTest)가 맡는다.
             assertTrue(getMailboxBadge(ownerSpec), "안 받은 우편이 있는데 홈 우편함 배지가 꺼져 있습니다")
@@ -106,7 +112,7 @@ class MailE2eTest {
                 body("keySet()", hasItems("coin", "items", "rewardBox"))
                 body("coin.quantity", greaterThan(0))
                 body("coin.imageId", notNullValue())
-                body("rewardBox.imageId", equalTo(REWARD_BOX_IDS.getValue(meal.rewardBoxCategory)))
+                body("rewardBox.imageId", equalTo(rewardBoxImageId))
             } Extract {
                 path("coin.quantity")
             }
@@ -150,7 +156,7 @@ class MailE2eTest {
         }
     }
 
-    // 분석 결과는 보지 않는다. 상자는 분석 전에 식사와 같은 트랜잭션에서 만들어진다.
+    // 응답 기한 안에 음식으로 인식하면 CONFIRMING과 상자 등급이 오고, 못 끝내면 RECOGNIZING이고 등급이 null이다.
     private fun createMeal(language: String? = null): CreateMealResponse {
         val imageKey = ImageFixture.createUploadedImage("MEAL", "/images/cake-undated.jpeg", "image/jpeg")
 
@@ -162,11 +168,33 @@ class MailE2eTest {
             post("/api/v1/meals")
         } Then {
             statusCode(200)
-            body("rewardBoxCategory", oneOf("BRONZE", "SILVER", "GOLD"))
+            body("status", oneOf("CONFIRMING", "RECOGNIZING"))
+            body("rewardBoxCategory", oneOf("BRONZE", "SILVER", "GOLD", null))
         } Extract {
             val response = jsonPath()
             CreateMealResponse(id = response.getLong("id"), rewardBoxCategory = response.getString("rewardBoxCategory"))
         }
+    }
+
+    // 인식이 끝날 때까지 상태 조회 API를 폴링한다. 시간 안에 끝나지 않으면 마지막 상태를 돌려준다.
+    private fun waitForRecognition(mealId: Long): String {
+        val deadline = System.currentTimeMillis() + RECOGNITION_WAIT_TIMEOUT_MILLIS
+        var status = getMealStatus(mealId)
+        while (status == "RECOGNIZING" && System.currentTimeMillis() < deadline) {
+            Thread.sleep(RECOGNITION_POLL_INTERVAL_MILLIS)
+            status = getMealStatus(mealId)
+        }
+        return status
+    }
+
+    private fun getMealStatus(mealId: Long): String = Given {
+        spec(RequestSpecs.createAuthorizedSpec())
+    } When {
+        get("/api/v1/meals/$mealId/analysis")
+    } Then {
+        statusCode(200)
+    } Extract {
+        path("status")
     }
 
     // 목록 첫 묶음(최신 10개)에서 찾는다. 방금 만든 우편이라 있다면 첫 묶음에 있다.
@@ -206,9 +234,12 @@ class MailE2eTest {
     }
 
     // 식사 생성 API의 응답 중 필요한 것만. 서버 DTO 이름과 맞춘다.
-    private data class CreateMealResponse(val id: Long, val rewardBoxCategory: String)
+    private data class CreateMealResponse(val id: Long, val rewardBoxCategory: String?)
 
     companion object {
+        private const val RECOGNITION_WAIT_TIMEOUT_MILLIS = 90_000L
+        private const val RECOGNITION_POLL_INTERVAL_MILLIS = 2_000L
+
         // 앱이 상자 이미지 경로를 조립하는 번호. 서버의 RewardBoxCategory.id와 같은 약속이다.
         private val REWARD_BOX_IDS = mapOf("BRONZE" to 1, "SILVER" to 2, "GOLD" to 3)
     }

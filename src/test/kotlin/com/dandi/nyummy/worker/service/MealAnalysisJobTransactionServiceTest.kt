@@ -195,7 +195,7 @@ class MealAnalysisJobTransactionServiceTest {
     }
 
     @Test
-    fun `작업 종류를 결과에 담고 종류가 없는 작업은 v1 분석 작업으로 둔다`() {
+    fun `작업 종류를 결과에 담고 종류가 없는 작업은 V1 분석 작업으로 둔다`() {
         givenJobs(
             createJob(id = 1L, mealId = 10L, category = MealAnalysisJobCategory.RECOGNITION),
             createJob(id = 2L, mealId = 20L, category = MealAnalysisJobCategory.NUTRITION),

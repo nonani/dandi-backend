@@ -45,31 +45,17 @@ data class UpdateMealNutritionRequest(
     val fat: Int? = null,
 )
 
-data class MealResponse(
-    val mealId: Long,
-    val name: String,
-    val mealAt: Instant,
-    val status: MealStatus,
-    val nutrition: Nutrition,
-    val imageUrl: String,
-    val canCreateAnalysisFeedback: Boolean,
-    val catComment: String? = "",
-    val iconId: Long?,
-)
-
 data class MealStatusResponse(val id: Long, val status: MealStatus)
 
-data class CreateMealResponse(val id: Long, val status: MealStatus, val rewardBoxCategory: RewardBoxCategory)
-
 /**
- * v2 식사 기록 응답. 5초 안에 인식하면 대표 이름과 음식 목록을 함께 준다.
+ * 식사 기록 응답. 5초 안에 인식하면 대표 이름과 음식 목록을 함께 준다.
  *
  * @property rewardBoxCategory 이 기록으로 받은 보상 상자의 등급. 인식 전이거나 음식이 아니면 null.
  *   인식 전인 식사는 음식으로 인식된 뒤에 보상 상자 우편이 생긴다
  * @property name AI가 추천한 대표 이름(20자 이내). 인식 전이면 null, 음식이 아니면 빈 문자열
  * @property foods 인식된 음식 줄. 인식 전이거나 음식이 아니면 null
  */
-data class CreateMealV2Response(
+data class CreateMealResponse(
     val id: Long,
     val status: MealStatus,
     val rewardBoxCategory: RewardBoxCategory?,
@@ -96,12 +82,12 @@ data class MealFoodResponse(
 )
 
 /**
- * v2 식사 단건 응답. v1 응답에 분석 버전, 음식 줄, 컷신을 받을 수 있는지를 더했다.
+ * 식사 단건 응답. 이름 수정과 영양 수정도 이 모양으로 응답한다.
  *
  * @property foods 음식 줄. V1 식사이거나 인식 전이면 null
  * @property canClaimCutscene 지금 이 식사로 컷신을 새로 받을 수 있다. 이미 받았거나 받을 수 없는 식사는 false
  */
-data class MealV2Response(
+data class MealResponse(
     val mealId: Long,
     val analysisVersion: MealAnalysisVersion,
     val name: String,
@@ -116,16 +102,16 @@ data class MealV2Response(
     val canClaimCutscene: Boolean,
 )
 
-data class DailyMealsV2Response(
+data class DailyMealsResponse(
     val date: LocalDate,
-    val meals: List<DailyMealV2Response>,
+    val meals: List<DailyMealResponse>,
     val dailyNutrition: DailyNutritionResponse,
 )
 
 /**
- * v2 하루 목록의 식사 한 끼. v1 항목에 분석 버전을 더했다.
+ * 하루 목록의 식사 한 끼.
  */
-data class DailyMealV2Response(
+data class DailyMealResponse(
     val mealId: Long,
     val analysisVersion: MealAnalysisVersion,
     val name: String,
@@ -176,7 +162,7 @@ data class MealFoodRequest(
 )
 
 /**
- * 음식 한 줄에 직접 적어 보내는 영양. 범위는 v1 영양 수정과 같다.
+ * 음식 한 줄에 직접 적어 보내는 영양. 범위는 [UpdateMealNutritionRequest]와 같다.
  */
 data class MealFoodNutritionRequest(
     @field:Min(0)
@@ -224,25 +210,6 @@ data class UpdateMealNameRequest(
     @field:NotBlank
     @field:Size(max = 20)
     val name: String,
-)
-
-data class DailyMealsResponse(
-
-    val date: LocalDate,
-    val meals: List<DailyMealResponse>,
-    val dailyNutrition: DailyNutritionResponse,
-)
-
-data class DailyMealResponse(
-    val mealId: Long,
-    val name: String,
-    val mealAt: Instant,
-    val calory: Int,
-    val carbs: Int,
-    val protein: Int,
-    val fat: Int,
-    val status: MealStatus,
-    val iconId: Long?,
 )
 
 data class DailyNutritionResponse(val current: Nutrition, val target: Nutrition)

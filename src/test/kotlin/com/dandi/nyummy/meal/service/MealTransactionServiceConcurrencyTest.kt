@@ -7,8 +7,13 @@ import com.dandi.nyummy.language.enum.Language
 import com.dandi.nyummy.mail.enum.RewardBoxCategory
 import com.dandi.nyummy.mail.repository.MailRepository
 import com.dandi.nyummy.meal.config.MealProperties
+import com.dandi.nyummy.meal.dto.MealFoodRecognitionResult
+import com.dandi.nyummy.meal.dto.MealRecognitionOutcome
+import com.dandi.nyummy.meal.dto.MealRecognitionResult
 import com.dandi.nyummy.meal.dto.RewardBoxResult
 import com.dandi.nyummy.meal.entity.Meal
+import com.dandi.nyummy.meal.enum.MealAnalysisVersion
+import com.dandi.nyummy.meal.enum.MealInputCategory
 import com.dandi.nyummy.meal.enum.MealStatus
 import com.dandi.nyummy.meal.repository.MealRepository
 import com.dandi.nyummy.streak.entity.Streak
@@ -37,7 +42,7 @@ import kotlin.test.assertEquals
 
 /**
  * 같은 사용자의 식사 기록이 동시에 들어와도 하루 시도 횟수를 넘겨 저장되지 않고 연속 기록도 한 번만 반영되는지 실제 DB로 확인한다.
- * 이 경로에는 외부 호출(S3·AI)이 없어서 [MealService.createMeal]의 DB 순서(이미지 확정 전 검사 → 트랜잭션 서비스)를 그대로 따라 한다.
+ * [MealService.createMeal]에서 외부 호출(S3·AI)을 뺀 DB 순서(이미지 확정 전 검사 → 트랜잭션 서비스)를 그대로 따라 한다.
  */
 @Testcontainers
 @SpringBootTest
@@ -89,10 +94,12 @@ class MealTransactionServiceConcurrencyTest @Autowired constructor(
                 runCatching {
                     mealAttemptService.validateDailyCount(userId)
                     mealTransactionService.createMeal(
-                        createMeal(userId, "concurrent-$index", now),
-                        RewardBoxResult(RewardBoxCategory.GOLD, 412),
-                        now.plus(Duration.ofDays(7)),
-                        Language.KO,
+                        meal = createMeal(userId, "concurrent-$index", now),
+                        outcome = MealRecognitionOutcome.Recognized(recognition),
+                        rewardBox = RewardBoxResult(RewardBoxCategory.GOLD, 412),
+                        rewardMailExpiresAt = now.plus(Duration.ofDays(7)),
+                        nutritionDelay = Duration.ofMinutes(5),
+                        language = Language.KO,
                     )
                     Unit
                 }
@@ -116,10 +123,19 @@ class MealTransactionServiceConcurrencyTest @Autowired constructor(
         }
     }
 
+    private val recognition = MealRecognitionResult(
+        inputCategory = MealInputCategory.FOOD_PHOTO,
+        name = "불고기 백반",
+        foods = listOf(MealFoodRecognitionResult(name = "불고기")),
+        model = "gemini-recognition-test",
+        promptVersion = "v1",
+    )
+
     private fun createMeal(userId: Long, name: String, mealAt: Instant) = Meal(
-        status = MealStatus.WAITING,
+        status = MealStatus.CONFIRMING,
         imageKey = "meals/$userId/$name.jpg",
         mealAt = mealAt,
         userId = userId,
+        analysisVersion = MealAnalysisVersion.V2,
     )
 }

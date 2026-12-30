@@ -12,7 +12,7 @@ import java.time.Instant
  * @property availableAt 작업을 가져갈 수 있게 된 시각. 만들 때 미룬 작업이 아니면 작업이 쌓인 시각이다.
  *   이때부터 작업이 끝날 때까지 걸린 시간을 잰다
  * @property language 식사를 기록한(재시도한) 요청의 앱 언어. 언어를 몰랐던 작업은 원본 언어다
- * @property category v2 식사의 작업 종류. null이면 v1 분석 작업이다
+ * @property category V2 식사의 작업 종류. null이면 V1 분석 작업이다
  */
 data class MealAnalysisJobResult(
     val jobId: Long,

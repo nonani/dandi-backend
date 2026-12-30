@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory
 import org.springframework.web.client.RestClient
 
-// Gemini 연결 풀은 모든 서비스에서 만든다. Worker뿐 아니라 API 서비스도 식사 인식 v2에서 Gemini를 부른다.
+// Gemini 연결 풀은 모든 서비스에서 만든다. Worker뿐 아니라 API 서비스도 식사 인식에서 Gemini를 부른다.
 @Configuration
 @EnableConfigurationProperties(AiProperties::class)
 class AiConfig {

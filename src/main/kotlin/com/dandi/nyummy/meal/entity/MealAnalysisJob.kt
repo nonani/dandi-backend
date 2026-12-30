@@ -33,7 +33,7 @@ class MealAnalysisJob(
     @Column(name = "language", length = 10)
     val language: Language?,
 
-    // v2 식사의 작업 종류. null이면 v1 분석 작업이다(v1 API가 만든 작업과 V0.55 전에 만든 작업).
+    // V2 식사의 작업 종류. null이면 V1 분석 작업이다(실패한 V1 식사의 재분석, 배포 중 구버전이 만든 작업).
     @Enumerated(EnumType.STRING)
     @Column(name = "category", length = 20)
     val category: MealAnalysisJobCategory? = null,

@@ -1,7 +1,7 @@
 package com.dandi.nyummy.meal.enum
 
 /**
- * v2 식사의 분석 작업 종류. v1 분석 작업은 종류가 없다(null).
+ * V2 식사의 분석 작업 종류. V1 분석 작업은 종류가 없다(null).
  */
 enum class MealAnalysisJobCategory {
 

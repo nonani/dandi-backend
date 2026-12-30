@@ -3,7 +3,7 @@ package com.dandi.nyummy.meal.config
 import java.time.Duration
 
 /**
- * 식사 인식 v2의 식사 기록(POST /api/v2/meals) 설정. app.meal.recognition에 둔다.
+ * 식사 기록(POST /api/v1/meals) 요청 안에서 하는 음식 인식 설정. app.meal.recognition에 둔다.
  *
  * @property responseTimeToLive 서버가 요청을 받은 때부터 응답까지의 기한
  * @property reservedSaveTime 인식 뒤의 저장과 응답에 남겨 두는 시간
